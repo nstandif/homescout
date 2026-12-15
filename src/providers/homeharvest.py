@@ -4,6 +4,7 @@
 import argparse
 import json
 import math
+import os
 import sys
 
 
@@ -36,6 +37,8 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=100)
     args = parser.parse_args()
 
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    sys.path = [p for p in sys.path if os.path.abspath(p or ".") != script_dir]
     try:
         from homeharvest import scrape_property
     except ImportError as exc:

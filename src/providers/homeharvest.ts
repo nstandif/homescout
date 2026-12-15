@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { AppError } from "../domain/errors";
 import { resolveEffectivePrice } from "../domain/scouting";
 import type {
@@ -118,7 +119,9 @@ function normalizeDetails(raw: RawRecord): HomeDetails {
 
 async function defaultRunHelper(args: string[]): Promise<HelperResult> {
   const scriptPath = new URL("./homeharvest.py", import.meta.url).pathname;
-  const pythonBin = process.env.HOME_SCOUT_PYTHON ?? "python3";
+  const venvPython = new URL("../../.venv/bin/python3", import.meta.url).pathname;
+  const pythonBin =
+    process.env.HOME_SCOUT_PYTHON ?? (existsSync(venvPython) ? venvPython : "python3");
   const proc = Bun.spawn([pythonBin, scriptPath, ...args], {
     stdout: "pipe",
     stderr: "pipe",
