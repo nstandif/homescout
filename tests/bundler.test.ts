@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { bundleSkills, writeSkillOutputsAtomic } from "../src/bundler/build";
+import { buildCliBundle, bundleSkills, writeSkillOutputsAtomic } from "../src/bundler/build";
 import { createBundlerProgram } from "../src/bundler/cli";
 import { BundlerError } from "../src/bundler/types";
 
@@ -66,11 +66,27 @@ describe("bundleSkills", () => {
     expect(existsSync(join(outDir, "home-scout-cli.zip"))).toBe(false);
   });
 
-  it("rejects missing source files with MISSING_SOURCE", async () => {
+  it("rejects missing source files or directories passed as entry/helper with MISSING_SOURCE", async () => {
     const outDir = makeTempDir("bundle-miss-");
+    const dirAsFile = makeTempDir("bundle-dir-as-file-");
+    const skillsDir = resolve("tests/fixtures/skills");
     await expect(
       bundleSkills({
         skillsDir: join(outDir, "does-not-exist"),
+        outDir,
+      })
+    ).rejects.toMatchObject({ code: "MISSING_SOURCE", exitCode: 1 });
+    await expect(
+      bundleSkills({
+        skillsDir,
+        entryPath: dirAsFile,
+        outDir,
+      })
+    ).rejects.toMatchObject({ code: "MISSING_SOURCE", exitCode: 1 });
+    await expect(
+      bundleSkills({
+        skillsDir,
+        helperPath: dirAsFile,
         outDir,
       })
     ).rejects.toMatchObject({ code: "MISSING_SOURCE", exitCode: 1 });
@@ -165,6 +181,35 @@ describe("bundleSkills", () => {
     );
   });
 
+  it("rolls back targetDir and preserves prior zip if zip rename fails", () => {
+    const outDir = makeTempDir("bundle-zip-rollback-");
+    const initialData = new TextEncoder().encode("old-body");
+    const initialZip = new Uint8Array([1, 2, 3]);
+    const newData = new TextEncoder().encode("new-body");
+    const newZip = new Uint8Array([4, 5, 6]);
+
+    writeSkillOutputsAtomic(outDir, "my-skill", [{ path: "SKILL.md", data: initialData }], initialZip);
+    const targetDir = join(outDir, "my-skill");
+    const zipPath = join(outDir, "my-skill.zip");
+
+    expect(() =>
+      writeSkillOutputsAtomic(outDir, "my-skill", [{ path: "SKILL.md", data: newData }], newZip, {
+        renameSync: (from, to) => {
+          if (to === zipPath) {
+            throw new Error("simulated zip rename failure");
+          }
+          renameSync(from, to);
+        },
+      })
+    ).toThrow("simulated zip rename failure");
+
+    expect(readFileSync(join(targetDir, "SKILL.md"), "utf8")).toBe("old-body");
+    expect(readFileSync(zipPath).equals(Buffer.from(initialZip))).toBe(true);
+    expect(readdirSync(outDir).some((n) => n.startsWith(".tmp-") || n.startsWith(".bak-"))).toBe(
+      false
+    );
+  });
+
   it("rejects duplicate injected path and hidden file, preserving prior valid zip", async () => {
     const skillsDir = makeTempDir("bundle-bad-");
     const outDir = makeTempDir("bundle-preserve-");
@@ -208,6 +253,25 @@ describe("bundleSkills", () => {
         },
       })
     ).rejects.toMatchObject({ code: "BUILD_FAILED", exitCode: 1 });
+  });
+
+  it("wraps thrown Bun.build errors as BundlerError BUILD_FAILED", async () => {
+    const tmpDir = makeTempDir("bundle-syntaxerr-");
+    const badEntry = join(tmpDir, "bad-entry.ts");
+    writeFileSync(badEntry, "export const broken = ;\n");
+
+    let caught: unknown;
+    try {
+      await buildCliBundle(badEntry);
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(BundlerError);
+    const be = caught as BundlerError;
+    expect(be.code).toBe("BUILD_FAILED");
+    expect(be.exitCode).toBe(1);
+    expect(be.message).toContain(badEntry);
   });
 
   it("runs emitted scripts/home-scout.mjs under node with mocked HOME_SCOUT_PYTHON", async () => {

@@ -107,15 +107,38 @@ function collectFilesRecursive(rootDir: string, currentDir = rootDir): BundleEnt
   return entries;
 }
 
+function formatBuildErrorItem(item: unknown): string {
+  if (item !== null && typeof item === "object" && "message" in item && item.message != null) {
+    return String(item.message);
+  }
+  return String(item);
+}
+
 /**
  * Compiles the Node-compatible CLI entrypoint into a standalone ESM bundle.
  */
 export async function buildCliBundle(entryPath: string): Promise<Uint8Array> {
-  const result = await Bun.build({
-    entrypoints: [entryPath],
-    target: "node",
-    format: "esm",
-  });
+  let result: Awaited<ReturnType<typeof Bun.build>>;
+  try {
+    result = await Bun.build({
+      entrypoints: [entryPath],
+      target: "node",
+      format: "esm",
+    });
+  } catch (err) {
+    const details =
+      err instanceof AggregateError
+        ? err.errors
+            .map(formatBuildErrorItem)
+            .filter((s) => s.length > 0)
+            .join("; ") || err.message
+        : formatBuildErrorItem(err);
+    throw new BundlerError(
+      "BUILD_FAILED",
+      `Failed to bundle "${entryPath}": ${details || "unknown Bun.build error"}`,
+      1
+    );
+  }
   if (!result.success || result.outputs.length === 0) {
     const details = result.logs.map((l) => l.message).join("; ");
     throw new BundlerError(
@@ -163,30 +186,51 @@ export function writeSkillOutputsAtomic(
       }
     }
 
+    writeFileSync(tmpZip, zipBytes);
+
     const hadExisting = existsSync(targetDir);
+    let backupMoved = false;
+    let targetSwapped = false;
     if (hadExisting) {
       rename(targetDir, backupDir);
+      backupMoved = true;
     }
 
     try {
       rename(tmpDir, targetDir);
+      targetSwapped = true;
+      rename(tmpZip, zipPath);
     } catch (err) {
-      if (hadExisting && existsSync(backupDir) && !existsSync(targetDir)) {
+      const baseMsg = err instanceof Error ? err.message : String(err);
+      if (targetSwapped) {
+        try {
+          rmSync(targetDir, { recursive: true, force: true });
+        } catch (rollbackErr) {
+          const rbMsg = rollbackErr instanceof Error ? rollbackErr.message : String(rollbackErr);
+          const backupNote = backupMoved ? ` Original directory remains at "${backupDir}".` : "";
+          throw new Error(
+            `${baseMsg} (rollback failed removing "${targetDir}": ${rbMsg}).${backupNote}`,
+            { cause: err }
+          );
+        }
+      }
+      if (backupMoved && existsSync(backupDir) && !existsSync(targetDir)) {
         try {
           rename(backupDir, targetDir);
-        } catch {
-          // Best-effort rollback if restoring the backup directory fails
+        } catch (rollbackErr) {
+          const rbMsg = rollbackErr instanceof Error ? rollbackErr.message : String(rollbackErr);
+          throw new Error(
+            `${baseMsg} (rollback failed restoring "${backupDir}" to "${targetDir}": ${rbMsg}). Original directory remains at "${backupDir}".`,
+            { cause: err }
+          );
         }
       }
       throw err;
     }
 
-    if (hadExisting) {
+    if (backupMoved) {
       rmSync(backupDir, { recursive: true, force: true });
     }
-
-    writeFileSync(tmpZip, zipBytes);
-    rename(tmpZip, zipPath);
 
     return { outputDir: targetDir, zipPath };
   } finally {
@@ -210,10 +254,10 @@ export async function bundleSkills(options: BundleOptions = {}): Promise<BundleS
   const validateOnly = options.validateOnly ?? false;
   const buildFn = options.buildCli ?? buildCliBundle;
 
-  if (!existsSync(entryPath)) {
+  if (!existsSync(entryPath) || !statSync(entryPath).isFile()) {
     throw new BundlerError("MISSING_SOURCE", `CLI entry not found: "${entryPath}"`, 1);
   }
-  if (!existsSync(helperPath)) {
+  if (!existsSync(helperPath) || !statSync(helperPath).isFile()) {
     throw new BundlerError("MISSING_SOURCE", `Python helper not found: "${helperPath}"`, 1);
   }
 
