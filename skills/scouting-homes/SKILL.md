@@ -12,7 +12,7 @@ description: Use when scouting, searching, finding, or evaluating US homes (incl
 1. **Scope & run `scout`:** Map criteria to flags. Keep off-market enabled unless user restricts to active listings. Pick a residential city/ZIP for `--location` (not metro/state); keep `--work` for distance when work is in a commercial district.
 2. **Recover empty/sparse results:** Try adjacent residential cities/ZIPs, raise `--limit` (`max(limit * 5, 100)` pre-filter window), or slightly loosen bounds. Report every adjustment.
 3. **Mandatory `inspect` gate:** Run `home-scout inspect <target> --work <work>` (omit `--work` only if none given) on the top 3–5 candidates before recommending; retry with `address`/`url` on `NOT_FOUND`. Never treat `scout` summaries as sufficient for features or personalization.
-4. **School district (conditional):** Always state `home-scout` does not filter by school district yet. If requested and web search is available, verify candidate addresses/neighborhoods and label match/mismatch/unverified; otherwise mark unverified (never guess from memory).
+4. **School district (conditional):** Always state `home-scout` does not filter by school district yet. If requested and web search is available, verify candidate addresses/neighborhoods and label match/mismatch/unverified; if requested and unavailable, mark unverified (never guess from memory).
 
 ## Output Contract
 

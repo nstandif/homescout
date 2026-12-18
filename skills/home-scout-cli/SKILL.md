@@ -17,7 +17,7 @@ Run `home-scout <cmd>` (if on `PATH`) or `bun run src/cli.ts <cmd>` from repo ro
 4. **Straight-line distance:** `distanceMiles` and `--max-distance` are haversine miles, not driving distance or commute time.
 5. **Missing values dropped:** active price/sqft/distance filters exclude homes missing that field (`null`, or `sqft <= 0`).
 6. **Pre-filter window:** `scout` fetches `max(limit * 5, 100)` raw records *before* filtering; broad `--location` (state/metro) can return `0`—narrow to city/ZIP or raise `--limit`.
-7. **Sort order:** `distanceMiles` asc, `price.effective` asc (nulls last), `id` asc, capped at `--limit`.
+7. **Sort order:** `distanceMiles` asc, `price.effective` asc (both nulls last), `id` asc, capped at `--limit`.
 8. **`hasPool`:** `true` only if tags/`description` mention a pool, else `null` (unconfirmed, never confirmed absent).
 
 ## Error Recovery
@@ -27,7 +27,7 @@ Run `home-scout <cmd>` (if on `PATH`) or `bun run src/cli.ts <cmd>` from repo ro
 | `INVALID_ARGS` | 2 | Fix flags (`--max-distance` needs `--work`; pass `--location` or `--work`). |
 | `GEOCODE_FAILED` | 1 | Retry `--work` with a street address or literal `"lat,lng"`. |
 | `PROVIDER_UNAVAILABLE` | 1 | Stop—never fabricate listings. Report `pip install homeharvest` (`.venv/bin/python3` / `HOME_SCOUT_PYTHON`). |
-| `UPSTREAM_ERROR` | 1 | Report `message`; retry once only if transient. |
+| `UPSTREAM_ERROR` | 1 | Retry once with a narrower `--location` or lower `--limit` if transient, then report `message`. |
 | `NOT_FOUND` | 1 | Retry `inspect` with `address`, then `url` (keep `--work`). |
 
 ## Schemas

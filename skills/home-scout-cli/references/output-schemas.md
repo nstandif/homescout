@@ -70,7 +70,8 @@ Extends `HomeSummary` above with:
 }
 ```
 
-- `features.hasPool` is `true` only if tags or `description` mention a pool, otherwise `null` (unconfirmed, not confirmed absent).
+- `features.hasPool` is `true` (boolean `true`, not a string) only if tags or `description` mention a pool, otherwise `null` (unconfirmed, not confirmed absent).
+- All numeric price/property fields (`effective`, `listPrice`, `avm`, `sqft`, `beds`, `baths`, `yearBuilt`, `lotSqft`, `hoaFee`, `distanceMiles`, `lat`, `lng`) may be `null`.
 
 ## Error Output (stderr, JSON mode)
 
