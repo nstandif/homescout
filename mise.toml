@@ -26,3 +26,8 @@ run = [
   "bunx tsc --noEmit",
   "bend spec/PROOF.bend",
 ]
+
+[tasks.bundle]
+dir = "{{cwd}}"
+depends = ["install"]
+run = "bun run bundle"
