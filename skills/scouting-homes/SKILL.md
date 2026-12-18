@@ -9,21 +9,21 @@ description: Use when scouting, searching, finding, or evaluating US homes (incl
 
 ## Core Workflow
 
-1. **Scope & run `scout`:** Map criteria to flags. Keep off-market enabled unless user restricts to active listings. Pick a residential city/ZIP for `--location` (not metro/state); keep `--work` for distance when work is in a commercial district.
+1. **Scope & run `scout`:** Map criteria to flags; keep off-market enabled unless restricted to active listings. For interactive map/photo browsing of active listings, lean on connected Zillow/Redfin apps when available. Pick a residential city/ZIP for `--location` (not metro/state); keep `--work` for distance in commercial districts.
 2. **Recover empty/sparse results:** Try adjacent residential cities/ZIPs, raise `--limit` (`max(limit * 5, 100)` pre-filter window), or slightly loosen bounds. Report every adjustment.
-3. **Mandatory `inspect` gate:** Run `home-scout inspect <target> --work <work>` (omit `--work` only if none given) on the top 3–5 candidates before recommending; retry with `address`/`url` on `NOT_FOUND`. Never treat `scout` summaries as sufficient for features or personalization.
-4. **School district (conditional):** Always state `home-scout` does not filter by school district yet. If requested and web search is available, verify candidate addresses/neighborhoods and label match/mismatch/unverified; if requested and unavailable, mark unverified (never guess from memory).
+3. **Mandatory `inspect` gate:** Run `home-scout inspect <target> --work <work>` (omit `--work` only if unset) on top 3–5 candidates before recommending; retry with `address`/`url` on `NOT_FOUND`. Never personalize or claim features from `scout` alone.
+4. **School district (conditional):** State `home-scout` cannot filter by school district yet. If requested, verify addresses/neighborhoods via web search or partner apps (label match/mismatch/unverified), or mark unverified when unavailable (never guess).
 
 ## Output Contract
 
 For each shortlisted home, output these 3 sections in order:
-1. **Snapshot:** Address, listing status (`for_sale` / `off_market` / `sold` / `pending`), effective price labeled with source (`list` or `est`/AVM), sqft, beds/baths, straight-line distance to work (labeled "straight-line"), and URL if present.
+1. **Snapshot:** Embed `![address](primaryPhoto)` when non-null (omit if `null`). Include address, status (`for_sale`/`off_market`/`sold`/`pending`), effective price with source (`list` or `est`/AVM), sqft, beds/baths, straight-line distance to work (labeled "straight-line"), and URL if present.
 2. **Personalized fit:** Concrete links between inspected data (`description`, `features.tags`, `hasPool`, `parking`, `lotSqft`, `hoaFee`) and the user's known preferences/hobbies. Treat `null` fields as unconfirmed, not absent.
 3. **Neighborhood & home narrative:** Grounded narrative explaining why the user would like both the neighborhood (`neighborhoods`, `county`, `zipCode`, plus school-district status when requested) and the particular home.
 
 ## Failure & Anti-Fabrication
 
-Stop and report the exact error/gap on CLI failure or zero matches after recovery. Never invent listings, prices, descriptions, or features.
+Stop and report the exact error/gap on CLI failure or empty recovery. Never invent listings, prices, photos, descriptions, or features.
 
 ## Rationalizations & Red Flags
 

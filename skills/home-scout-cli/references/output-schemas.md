@@ -24,6 +24,7 @@
     {
       "id": "homeharvest:<id>",
       "url": "string | null",
+      "primaryPhoto": "string | null",
       "address": "string",
       "status": "for_sale | off_market | sold | pending",
       "price": {
