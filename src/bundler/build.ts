@@ -54,6 +54,9 @@ export interface BundleOptions {
  * Discovers skill subdirectories containing a root SKILL.md manifest.
  */
 export function discoverSkills(skillsDir: string, filterName?: string): DiscoveredSkill[] {
+  if (filterName !== undefined && filterName.trim().length === 0) {
+    throw new BundlerError("INVALID_ARGS", "--skill must be a non-empty skill name.", 2);
+  }
   if (!existsSync(skillsDir) || !statSync(skillsDir).isDirectory()) {
     throw new BundlerError("MISSING_SOURCE", `Skills directory not found: "${skillsDir}"`, 1);
   }
@@ -65,7 +68,7 @@ export function discoverSkills(skillsDir: string, filterName?: string): Discover
 
   const discovered: DiscoveredSkill[] = [];
   for (const name of dirs) {
-    if (filterName && name !== filterName) continue;
+    if (filterName !== undefined && name !== filterName) continue;
     const dir = join(skillsDir, name);
     const hasRootManifest = readdirSync(dir, { withFileTypes: true }).some(
       (entry) => entry.isFile() && entry.name.toLowerCase() === "skill.md"
@@ -76,7 +79,7 @@ export function discoverSkills(skillsDir: string, filterName?: string): Discover
   }
 
   if (discovered.length === 0) {
-    const suffix = filterName ? ` matching --skill "${filterName}"` : "";
+    const suffix = filterName !== undefined ? ` matching --skill "${filterName}"` : "";
     throw new BundlerError(
       "NO_SKILLS_FOUND",
       `No skill directories containing root SKILL.md found in "${skillsDir}"${suffix}.`,
@@ -132,34 +135,64 @@ export function writeSkillOutputsAtomic(
   outDir: string,
   name: string,
   entries: readonly BundleEntry[],
-  zipBytes: Uint8Array
+  zipBytes: Uint8Array,
+  fsDeps: { renameSync?: typeof renameSync } = {}
 ): { outputDir: string; zipPath: string } {
+  const rename = fsDeps.renameSync ?? renameSync;
   mkdirSync(outDir, { recursive: true });
 
+  const suffix = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const targetDir = join(outDir, name);
-  const tmpDir = join(outDir, `.tmp-${name}-${process.pid}-${Date.now()}`);
+  const tmpDir = join(outDir, `.tmp-${name}-${suffix}`);
+  const backupDir = join(outDir, `.bak-${name}-${suffix}`);
+  const zipPath = join(outDir, `${name}.zip`);
+  const tmpZip = join(outDir, `.tmp-${name}-${suffix}.zip`);
+
   rmSync(tmpDir, { recursive: true, force: true });
+  rmSync(backupDir, { recursive: true, force: true });
   mkdirSync(tmpDir, { recursive: true });
 
-  for (const entry of entries) {
-    const norm = normalizeArchivePath(entry.path);
-    const dest = join(tmpDir, norm);
-    mkdirSync(dirname(dest), { recursive: true });
-    writeFileSync(dest, entry.data);
-    if (norm.startsWith("scripts/")) {
-      chmodSync(dest, 0o755);
+  try {
+    for (const entry of entries) {
+      const norm = normalizeArchivePath(entry.path);
+      const dest = join(tmpDir, norm);
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, entry.data);
+      if (norm.startsWith("scripts/")) {
+        chmodSync(dest, 0o755);
+      }
     }
+
+    const hadExisting = existsSync(targetDir);
+    if (hadExisting) {
+      rename(targetDir, backupDir);
+    }
+
+    try {
+      rename(tmpDir, targetDir);
+    } catch (err) {
+      if (hadExisting && existsSync(backupDir) && !existsSync(targetDir)) {
+        try {
+          rename(backupDir, targetDir);
+        } catch {
+          // Best-effort rollback if restoring the backup directory fails
+        }
+      }
+      throw err;
+    }
+
+    if (hadExisting) {
+      rmSync(backupDir, { recursive: true, force: true });
+    }
+
+    writeFileSync(tmpZip, zipBytes);
+    rename(tmpZip, zipPath);
+
+    return { outputDir: targetDir, zipPath };
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+    rmSync(tmpZip, { force: true });
   }
-
-  rmSync(targetDir, { recursive: true, force: true });
-  renameSync(tmpDir, targetDir);
-
-  const zipPath = join(outDir, `${name}.zip`);
-  const tmpZip = join(outDir, `.tmp-${name}-${process.pid}-${Date.now()}.zip`);
-  writeFileSync(tmpZip, zipBytes);
-  renameSync(tmpZip, zipPath);
-
-  return { outputDir: targetDir, zipPath };
 }
 
 /**

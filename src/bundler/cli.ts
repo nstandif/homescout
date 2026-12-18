@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { Command, CommanderError } from "commander";
+import { Command, CommanderError, type ParseOptions } from "commander";
 import { bundleSkills } from "./build";
 import { BundlerError } from "./types";
 
@@ -7,6 +7,25 @@ export interface BundlerCliDeps {
   stdout?: (text: string) => void;
   stderr?: (text: string) => void;
   throwOnError?: boolean;
+}
+
+function formatErrorLine(
+  code: string,
+  message: string,
+  useJson: boolean,
+  violations?: unknown[]
+): string {
+  if (useJson) {
+    return (
+      JSON.stringify({
+        ok: false,
+        error: code,
+        message,
+        ...(violations ? { violations } : {}),
+      }) + "\n"
+    );
+  }
+  return `Error [${code}]: ${message}\n`;
 }
 
 /**
@@ -20,11 +39,17 @@ export function createBundlerProgram(deps: BundlerCliDeps = {}): Command {
   program
     .name("bundle-skills")
     .description("Package Agent Skills with Node-compatible home-scout runtime")
+    .version("0.1.0")
     .option("--skills-dir <dir>", "Root directory containing skill folders", "skills")
     .option("--skill <name>", "Package only the named skill directory")
     .option("--out-dir <dir>", "Output directory for unpacked skills and zips", "dist/skills")
     .option("--validate-only", "Validate without writing output files", false)
     .option("--json", "Output JSON", false)
+    .exitOverride()
+    .configureOutput({
+      writeOut: (str) => stdout(str.endsWith("\n") ? str.slice(0, -1) : str),
+      writeErr: () => {},
+    })
     .action(
       async (opts: {
         skillsDir: string;
@@ -50,16 +75,7 @@ export function createBundlerProgram(deps: BundlerCliDeps = {}): Command {
           }
         } catch (err) {
           if (err instanceof BundlerError) {
-            stderr(
-              opts.json
-                ? JSON.stringify({
-                    ok: false,
-                    error: err.code,
-                    message: err.message,
-                    ...(err.violations ? { violations: err.violations } : {}),
-                  }) + "\n"
-                : `Error [${err.code}]: ${err.message}\n`
-            );
+            stderr(formatErrorLine(err.code, err.message, opts.json, err.violations));
             if (deps.throwOnError) {
               throw new CommanderError(err.exitCode, err.code, err.message);
             }
@@ -67,11 +83,7 @@ export function createBundlerProgram(deps: BundlerCliDeps = {}): Command {
             return;
           }
           const message = err instanceof Error ? err.message : String(err);
-          stderr(
-            opts.json
-              ? JSON.stringify({ ok: false, error: "UNKNOWN_ERROR", message }) + "\n"
-              : `Error: ${message}\n`
-          );
+          stderr(formatErrorLine("UNKNOWN_ERROR", message, opts.json));
           if (deps.throwOnError) {
             throw new CommanderError(1, "UNKNOWN_ERROR", message);
           }
@@ -79,6 +91,31 @@ export function createBundlerProgram(deps: BundlerCliDeps = {}): Command {
         }
       }
     );
+
+  const origParseAsync = program.parseAsync.bind(program);
+  program.parseAsync = async (argv?: readonly string[], parseOptions?: ParseOptions) => {
+    try {
+      return await origParseAsync(argv, parseOptions);
+    } catch (err) {
+      if (err instanceof CommanderError) {
+        if (err.code === "commander.helpDisplayed" || err.code === "commander.version") {
+          return program;
+        }
+        if (err.code.startsWith("commander.")) {
+          const rawArgs = argv ?? process.argv;
+          const useJson = rawArgs.includes("--json");
+          const message = err.message.replace(/^error:\s*/i, "");
+          stderr(formatErrorLine("INVALID_ARGS", message, useJson));
+          if (deps.throwOnError) {
+            throw new CommanderError(2, "INVALID_ARGS", message);
+          }
+          process.exitCode = 2;
+          return program;
+        }
+      }
+      throw err;
+    }
+  };
 
   return program;
 }

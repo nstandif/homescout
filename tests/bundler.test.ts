@@ -1,16 +1,19 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { CommanderError } from "commander";
 import {
   chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { bundleSkills } from "../src/bundler/build";
+import { bundleSkills, writeSkillOutputsAtomic } from "../src/bundler/build";
 import { createBundlerProgram } from "../src/bundler/cli";
 import { BundlerError } from "../src/bundler/types";
 
@@ -90,6 +93,76 @@ describe("bundleSkills", () => {
       code: "NO_SKILLS_FOUND",
       exitCode: 1,
     });
+  });
+
+  it("rejects empty or whitespace --skill filter with INVALID_ARGS", async () => {
+    const outDir = makeTempDir("bundle-emptyskill-");
+    await expect(
+      bundleSkills({
+        skillsDir: resolve("tests/fixtures/skills"),
+        skill: "",
+        outDir,
+      })
+    ).rejects.toMatchObject({ code: "INVALID_ARGS", exitCode: 2 });
+    await expect(
+      bundleSkills({
+        skillsDir: resolve("tests/fixtures/skills"),
+        skill: "   ",
+        outDir,
+      })
+    ).rejects.toMatchObject({ code: "INVALID_ARGS", exitCode: 2 });
+  });
+
+  it("replaces existing unpacked dir cleanly and rolls back backup if rename fails", () => {
+    const outDir = makeTempDir("bundle-atomic-");
+    const initialData = new TextEncoder().encode("old-body");
+    const newData = new TextEncoder().encode("new-body");
+
+    writeSkillOutputsAtomic(
+      outDir,
+      "my-skill",
+      [{ path: "SKILL.md", data: initialData }],
+      new Uint8Array([1, 2, 3])
+    );
+    expect(readFileSync(join(outDir, "my-skill", "SKILL.md"), "utf8")).toBe("old-body");
+
+    // Simulate rename failure when swapping tmpDir -> targetDir
+    let calls = 0;
+    expect(() =>
+      writeSkillOutputsAtomic(
+        outDir,
+        "my-skill",
+        [{ path: "SKILL.md", data: newData }],
+        new Uint8Array([4, 5, 6]),
+        {
+          renameSync: (from, to) => {
+            calls += 1;
+            if (calls === 2) {
+              throw new Error("simulated rename failure");
+            }
+            renameSync(from, to);
+          },
+        }
+      )
+    ).toThrow("simulated rename failure");
+
+    // Original targetDir must be rolled back and intact
+    expect(readFileSync(join(outDir, "my-skill", "SKILL.md"), "utf8")).toBe("old-body");
+    expect(readdirSync(outDir).some((n) => n.startsWith(".tmp-") || n.startsWith(".bak-"))).toBe(
+      false
+    );
+
+    // Clean overwrite leaves no temp/backup artifacts
+    writeSkillOutputsAtomic(
+      outDir,
+      "my-skill",
+      [{ path: "SKILL.md", data: newData }],
+      new Uint8Array([4, 5, 6])
+    );
+    expect(readFileSync(join(outDir, "my-skill", "SKILL.md"), "utf8")).toBe("new-body");
+    expect(readdirSync(outDir).some((n) => n.startsWith(".tmp-") || n.startsWith(".bak-"))).toBe(
+      false
+    );
   });
 
   it("rejects duplicate injected path and hidden file, preserving prior valid zip", async () => {
@@ -212,5 +285,106 @@ describe("bundler CLI", () => {
     };
     expect(parsed.ok).toBe(true);
     expect(parsed.skills.map((s) => s.name)).toEqual(["home-scout-cli", "scouting-homes"]);
+  });
+
+  it("exits 2 with INVALID_ARGS JSON on invalid CLI flags or missing option arguments", async () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const program = createBundlerProgram({
+      stdout: (s) => out.push(s),
+      stderr: (s) => err.push(s),
+      throwOnError: true,
+    });
+
+    let caught: unknown;
+    try {
+      await program.parseAsync(["node", "bundle", "--unknown-flag", "--json"]);
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(CommanderError);
+    expect((caught as CommanderError).exitCode).toBe(2);
+    expect((caught as CommanderError).code).toBe("INVALID_ARGS");
+    expect(out).toEqual([]);
+    const parsedErr = JSON.parse(err.join("")) as { ok: boolean; error: string; message: string };
+    expect(parsedErr.ok).toBe(false);
+    expect(parsedErr.error).toBe("INVALID_ARGS");
+    expect(parsedErr.message).toContain("--unknown-flag");
+
+    const err2: string[] = [];
+    const prevExitCode = process.exitCode;
+    try {
+      process.exitCode = 0;
+      const nonThrowing = createBundlerProgram({
+        stdout: () => {},
+        stderr: (s) => err2.push(s),
+      });
+      await nonThrowing.parseAsync(["node", "bundle", "--skill"]);
+      expect(process.exitCode).toBe(2);
+      expect(err2.join("")).toContain("Error [INVALID_ARGS]:");
+    } finally {
+      process.exitCode = prevExitCode ?? 0;
+    }
+  });
+
+  it("exits 2 with INVALID_ARGS JSON when --skill is empty string", async () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const program = createBundlerProgram({
+      stdout: (s) => out.push(s),
+      stderr: (s) => err.push(s),
+      throwOnError: true,
+    });
+
+    let caught: unknown;
+    try {
+      await program.parseAsync([
+        "node",
+        "bundle",
+        "--skills-dir",
+        resolve("tests/fixtures/skills"),
+        "--skill",
+        "",
+        "--json",
+      ]);
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(CommanderError);
+    expect((caught as CommanderError).exitCode).toBe(2);
+    expect((caught as CommanderError).code).toBe("INVALID_ARGS");
+    const parsed = JSON.parse(err.join("")) as { ok: boolean; error: string };
+    expect(parsed.ok).toBe(false);
+    expect(parsed.error).toBe("INVALID_ARGS");
+  });
+
+  it("preserves exit 0 behavior for --help and --version", async () => {
+    const prevExitCode = process.exitCode;
+    try {
+      process.exitCode = 0;
+      const helpOut: string[] = [];
+      const helpErr: string[] = [];
+      await createBundlerProgram({
+        stdout: (s) => helpOut.push(s),
+        stderr: (s) => helpErr.push(s),
+        throwOnError: true,
+      }).parseAsync(["node", "bundle", "--help"]);
+      expect(helpErr).toEqual([]);
+      expect(helpOut.join("\n")).toContain("bundle-skills");
+      expect(process.exitCode).toBe(0);
+
+      const verOut: string[] = [];
+      const verErr: string[] = [];
+      await createBundlerProgram({
+        stdout: (s) => verOut.push(s),
+        stderr: (s) => verErr.push(s),
+        throwOnError: true,
+      }).parseAsync(["node", "bundle", "--version"]);
+      expect(verErr).toEqual([]);
+      expect(verOut.join("\n")).toContain("0.1.0");
+      expect(process.exitCode).toBe(0);
+    } finally {
+      process.exitCode = prevExitCode ?? 0;
+    }
   });
 });
