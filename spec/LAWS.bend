@@ -1,5 +1,6 @@
 import Base
 import ./laws/scouting.bend as S
+import ./laws/bundler.bend as B
 
 # docs/superpowers/specs/2026-12-15-home-scouting-cli-design.md, "Effective Pricing"
 law for_sale_uses_list_price:
@@ -136,3 +137,203 @@ law take_n_le_input:
   for xs: List<&2, Nat>
   for limit: Nat
   {Nat.is_le(List.length(&2, Nat, S.take_n(xs, limit)), List.length(&2, Nat, xs)) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Bundle Limits"
+law empty_bundle_rejected:
+  for max_files: Nat
+  {B.passes_file_count(0n, max_files) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Bundle Limits"
+law file_count_limit_enforced:
+  for count: Nat
+  for max_files: Nat
+  for e: {B.passes_file_count(count, max_files) == True{} : Bool}
+  {Nat.is_le(count, max_files) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Bundle Limits"
+law file_count_within_limit_passes:
+  for k: Nat
+  for slack: Nat
+  {B.passes_file_count(1n+k, Nat.add(1n+k, slack)) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Bundle Limits"
+law oversized_file_rejected:
+  for max_bytes: Nat
+  for extra: Nat
+  {B.file_size_within(Nat.add(1n+max_bytes, extra), max_bytes) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Bundle Limits"
+law file_size_within_limit_passes:
+  for size: Nat
+  for slack: Nat
+  {B.file_size_within(size, Nat.add(size, slack)) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Bundle Limits"
+law all_file_sizes_empty_passes:
+  for +max_bytes: Nat
+  {B.all_file_sizes_within([], max_bytes) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Bundle Limits"
+law all_file_sizes_enforces_head:
+  for h: Nat
+  for t: List<&2, Nat>
+  for +max_bytes: Nat
+  for e: {B.all_file_sizes_within(h <> t, max_bytes) == True{} : Bool}
+  {Nat.is_le(h, max_bytes) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Bundle Limits"
+law all_file_sizes_enforces_tail:
+  for h: Nat
+  for t: List<&2, Nat>
+  for +max_bytes: Nat
+  for e: {B.all_file_sizes_within(h <> t, max_bytes) == True{} : Bool}
+  {B.all_file_sizes_within(t, max_bytes) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Bundle Limits"
+law empty_zip_rejected:
+  for max_zip: Nat
+  {B.passes_zip_size(0n, max_zip) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Bundle Limits"
+law zip_size_limit_enforced:
+  for z: Nat
+  for max_zip: Nat
+  for e: {B.passes_zip_size(z, max_zip) == True{} : Bool}
+  {Nat.is_le(z, max_zip) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Bundle Limits"
+law zip_size_within_limit_passes:
+  for k: Nat
+  for slack: Nat
+  {B.passes_zip_size(1n+k, Nat.add(1n+k, slack)) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Laws"
+law some_file_count_passes:
+  exs c: Nat
+  {B.passes_file_count(c, 500n) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Laws"
+law some_nonempty_file_sizes_pass:
+  exs h: Nat
+  exs t: List<&2, Nat>
+  {B.all_file_sizes_within(h <> t, 100n) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Laws"
+law some_zip_size_passes:
+  exs z: Nat
+  {B.passes_zip_size(z, 200n) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Manifest Uniqueness and Frontmatter"
+law missing_manifest_rejected:
+  for has_name: Bool
+  for has_description: Bool
+  {B.passes_manifest(0n, has_name, has_description) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Manifest Uniqueness and Frontmatter"
+law duplicate_manifest_rejected:
+  for k: Nat
+  for has_name: Bool
+  for has_description: Bool
+  {B.passes_manifest(2n+k, has_name, has_description) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Manifest Uniqueness and Frontmatter"
+law missing_manifest_name_rejected:
+  for count: Nat
+  for has_description: Bool
+  {B.passes_manifest(count, False{}, has_description) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Manifest Uniqueness and Frontmatter"
+law missing_manifest_description_rejected:
+  for count: Nat
+  for has_name: Bool
+  {B.passes_manifest(count, has_name, False{}) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Manifest Uniqueness and Frontmatter"
+law valid_manifest_passes:
+  {B.passes_manifest(1n, True{}, True{}) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Path Safety"
+law absolute_path_rejected:
+  for has_traversal: Bool
+  for has_hidden: Bool
+  for has_duplicate: Bool
+  {B.passes_path_safety(True{}, has_traversal, has_hidden, has_duplicate) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Path Safety"
+law traversal_path_rejected:
+  for has_abs: Bool
+  for has_hidden: Bool
+  for has_duplicate: Bool
+  {B.passes_path_safety(has_abs, True{}, has_hidden, has_duplicate) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Path Safety"
+law hidden_path_rejected:
+  for has_abs: Bool
+  for has_traversal: Bool
+  for has_duplicate: Bool
+  {B.passes_path_safety(has_abs, has_traversal, True{}, has_duplicate) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Path Safety"
+law duplicate_path_rejected:
+  for has_abs: Bool
+  for has_traversal: Bool
+  for has_hidden: Bool
+  {B.passes_path_safety(has_abs, has_traversal, has_hidden, True{}) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Path Safety"
+law clean_paths_pass:
+  {B.passes_path_safety(False{}, False{}, False{}, False{}) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Required Skill Assets"
+law required_assets_iff_all_present:
+  for has_cli: Bool
+  for has_helper: Bool
+  for has_requirements: Bool
+  {B.has_required_assets(has_cli, has_helper, has_requirements) == (has_cli && has_helper && has_requirements) : Bool}
+
+# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Aggregate Bundle Validity"
+law valid_bundle_iff_all_pass:
+  for file_count: Nat
+  for max_files: Nat
+  for file_sizes: List<&2, Nat>
+  for +max_file_bytes: Nat
+  for zip_bytes: Nat
+  for max_zip_bytes: Nat
+  for manifest_count: Nat
+  for has_name: Bool
+  for has_description: Bool
+  for has_abs: Bool
+  for has_traversal: Bool
+  for has_hidden: Bool
+  for has_duplicate: Bool
+  for has_cli: Bool
+  for has_helper: Bool
+  for has_requirements: Bool
+  {
+    B.is_valid_bundle(
+      file_count,
+      max_files,
+      file_sizes,
+      max_file_bytes,
+      zip_bytes,
+      max_zip_bytes,
+      manifest_count,
+      has_name,
+      has_description,
+      has_abs,
+      has_traversal,
+      has_hidden,
+      has_duplicate,
+      has_cli,
+      has_helper,
+      has_requirements
+    )
+    ==
+    (B.passes_file_count(file_count, max_files)
+      && B.all_file_sizes_within(file_sizes, max_file_bytes)
+      && B.passes_zip_size(zip_bytes, max_zip_bytes)
+      && B.passes_manifest(manifest_count, has_name, has_description)
+      && B.passes_path_safety(has_abs, has_traversal, has_hidden, has_duplicate)
+      && B.has_required_assets(has_cli, has_helper, has_requirements))
+    : Bool
+  }

@@ -1,5 +1,6 @@
 import Base
 import ./laws/scouting.bend as S
+import ./laws/bundler.bend as B
 import ./LAWS.bend as Laws
 
 def refute_empty(A: Type, x: Empty) -> A:
@@ -138,3 +139,176 @@ def Laws.take_n_le_input(xs, limit):
       {==}
     case Con{h, t} 1n+k:
       Laws.take_n_le_input(t, k)
+
+def le_add_right(n: Nat, slack: Nat) -> {Nat.is_le(n, Nat.add(n, slack)) == True{} : Bool}:
+  match n:
+    case 0n:
+      match slack:
+        case 0n:
+          {==}
+        case 1n+s:
+          {==}
+    case 1n+p:
+      le_add_right(p, slack)
+
+def succ_add_not_le(max_v: Nat, extra: Nat) -> {Nat.is_le(Nat.add(1n+max_v, extra), max_v) == False{} : Bool}:
+  match max_v:
+    case 0n:
+      match extra:
+        case 0n:
+          {==}
+        case 1n+e:
+          {==}
+    case 1n+p:
+      succ_add_not_le(p, extra)
+
+def Laws.empty_bundle_rejected(max_files):
+  {==}
+
+def Laws.file_count_limit_enforced(count, max_files, e):
+  match count:
+    case 0n:
+      refute_empty({Nat.is_le(0n, max_files) == True{} : Bool}, absurd_false_eq_true(e))
+    case 1n+k:
+      e
+
+def Laws.file_count_within_limit_passes(k, slack):
+  le_add_right(k, slack)
+
+def Laws.oversized_file_rejected(max_bytes, extra):
+  succ_add_not_le(max_bytes, extra)
+
+def Laws.file_size_within_limit_passes(size, slack):
+  le_add_right(size, slack)
+
+def Laws.all_file_sizes_empty_passes(max_bytes):
+  {==}
+
+def Laws.all_file_sizes_enforces_head(h, t, max_bytes, e):
+  bool_and_left_true(B.file_size_within(h, max_bytes), B.all_file_sizes_within(t, max_bytes), e)
+
+def Laws.all_file_sizes_enforces_tail(h, t, max_bytes, e):
+  bool_and_right_true(B.file_size_within(h, max_bytes), B.all_file_sizes_within(t, max_bytes), e)
+
+def Laws.empty_zip_rejected(max_zip):
+  {==}
+
+def Laws.zip_size_limit_enforced(z, max_zip, e):
+  match z:
+    case 0n:
+      refute_empty({Nat.is_le(0n, max_zip) == True{} : Bool}, absurd_false_eq_true(e))
+    case 1n+k:
+      e
+
+def Laws.zip_size_within_limit_passes(k, slack):
+  le_add_right(k, slack)
+
+def Laws.some_file_count_passes():
+  (5n, {==})
+
+def Laws.some_nonempty_file_sizes_pass():
+  (12n, ([34n, 56n], {==}))
+
+def Laws.some_zip_size_passes():
+  (42n, {==})
+
+def Laws.missing_manifest_rejected(has_name, has_description):
+  {==}
+
+def Laws.duplicate_manifest_rejected(k, has_name, has_description):
+  {==}
+
+def Laws.missing_manifest_name_rejected(count, has_description):
+  match count:
+    case 0n:
+      {==}
+    case 1n+p:
+      match p:
+        case 0n:
+          {==}
+        case 1n+k:
+          {==}
+
+def Laws.missing_manifest_description_rejected(count, has_name):
+  match count:
+    case 0n:
+      {==}
+    case 1n+p:
+      match p:
+        case 0n:
+          match has_name:
+            case False{}:
+              {==}
+            case True{}:
+              {==}
+        case 1n+k:
+          {==}
+
+def Laws.valid_manifest_passes():
+  {==}
+
+def Laws.absolute_path_rejected(has_traversal, has_hidden, has_duplicate):
+  {==}
+
+def Laws.traversal_path_rejected(has_abs, has_hidden, has_duplicate):
+  match has_abs:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
+
+def Laws.hidden_path_rejected(has_abs, has_traversal, has_duplicate):
+  match has_abs has_traversal:
+    case False{} False{}:
+      {==}
+    case False{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case True{} True{}:
+      {==}
+
+def Laws.duplicate_path_rejected(has_abs, has_traversal, has_hidden):
+  match has_abs has_traversal has_hidden:
+    case False{} False{} False{}:
+      {==}
+    case False{} False{} True{}:
+      {==}
+    case False{} True{} False{}:
+      {==}
+    case False{} True{} True{}:
+      {==}
+    case True{} False{} False{}:
+      {==}
+    case True{} False{} True{}:
+      {==}
+    case True{} True{} False{}:
+      {==}
+    case True{} True{} True{}:
+      {==}
+
+def Laws.clean_paths_pass():
+  {==}
+
+def Laws.required_assets_iff_all_present(has_cli, has_helper, has_requirements):
+  {==}
+
+def Laws.valid_bundle_iff_all_pass(
+  file_count,
+  max_files,
+  file_sizes,
+  max_file_bytes,
+  zip_bytes,
+  max_zip_bytes,
+  manifest_count,
+  has_name,
+  has_description,
+  has_abs,
+  has_traversal,
+  has_hidden,
+  has_duplicate,
+  has_cli,
+  has_helper,
+  has_requirements
+):
+  {==}
