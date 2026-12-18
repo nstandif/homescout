@@ -1,4 +1,6 @@
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { AppError } from "../domain/errors";
 import { resolveEffectivePrice } from "../domain/scouting";
 import type {
@@ -118,20 +120,29 @@ function normalizeDetails(raw: RawRecord): HomeDetails {
 }
 
 async function defaultRunHelper(args: string[]): Promise<HelperResult> {
-  const scriptPath = new URL("./homeharvest.py", import.meta.url).pathname;
-  const venvPython = new URL("../../.venv/bin/python3", import.meta.url).pathname;
+  const scriptPath = fileURLToPath(new URL("./homeharvest.py", import.meta.url));
+  const venvPython = fileURLToPath(new URL("../../.venv/bin/python3", import.meta.url));
   const pythonBin =
     process.env.HOME_SCOUT_PYTHON ?? (existsSync(venvPython) ? venvPython : "python3");
-  const proc = Bun.spawn([pythonBin, scriptPath, ...args], {
-    stdout: "pipe",
-    stderr: "pipe",
+
+  return new Promise<HelperResult>((resolve, reject) => {
+    const proc = spawn(pythonBin, [scriptPath, ...args], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const stdoutChunks: Buffer[] = [];
+    const stderrChunks: Buffer[] = [];
+
+    proc.stdout.on("data", (chunk: Buffer) => stdoutChunks.push(chunk));
+    proc.stderr.on("data", (chunk: Buffer) => stderrChunks.push(chunk));
+    proc.on("error", (err) => reject(err));
+    proc.on("close", (code) => {
+      resolve({
+        exitCode: code ?? 1,
+        stdout: Buffer.concat(stdoutChunks).toString("utf8"),
+        stderr: Buffer.concat(stderrChunks).toString("utf8"),
+      });
+    });
   });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { exitCode, stdout, stderr };
 }
 
 export class HomeHarvestProvider implements PropertyProvider {
