@@ -1,5 +1,5 @@
 {
-  "name": "home-scout",
+  "name": "@hiringcafe/homescout",
   "version": "0.1.0",
   "type": "module",
   "bin": {

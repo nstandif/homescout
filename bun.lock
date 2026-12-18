@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "home-scout",
+      "name": "@hiringcafe/homescout",
       "dependencies": {
         "commander": "^13.1.0",
       },
