@@ -12,6 +12,7 @@ export interface HomePrice {
 export interface HomeSummary {
   id: string;
   url: string | null;
+  primaryPhoto: string | null;
   address: string;
   status: ListingStatus;
   price: HomePrice;

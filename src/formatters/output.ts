@@ -53,6 +53,7 @@ export function formatInspectOutput(details: HomeDetails, json: boolean): string
   return [
     `${details.address} (${details.status})`,
     `Price: ${formatPrice(details)} | Sqft: ${details.sqft ?? "?"} | Beds/Baths: ${details.beds ?? "?"}/${details.baths ?? "?"}`,
+    details.primaryPhoto ? `Photo: ${details.primaryPhoto}` : "",
     dist.trimEnd(),
     tags.trimEnd(),
     details.description ? `\n${details.description}` : "",

@@ -14,6 +14,7 @@ function makeHome(overrides: Partial<HomeSummary> = {}): HomeSummary {
   return {
     id: "homeharvest:1",
     url: "https://www.realtor.com/realestateandhomes-detail/1",
+    primaryPhoto: null,
     address: "123 Main St, Bellevue, WA 98004",
     status: "off_market",
     price: {

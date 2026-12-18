@@ -63,6 +63,7 @@ function normalizeSummary(raw: RawRecord): HomeSummary {
   return {
     id: rawId.startsWith("homeharvest:") ? rawId : `homeharvest:${rawId}`,
     url: asStr(raw.property_url),
+    primaryPhoto: asStr(raw.primary_photo),
     address:
       asStr(raw.formatted_address) ??
       ([asStr(raw.street), asStr(raw.city), asStr(raw.state), asStr(raw.zip_code)]

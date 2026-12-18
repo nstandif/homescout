@@ -7,6 +7,7 @@ function makeStubProvider(): PropertyProvider {
     {
       id: "homeharvest:1",
       url: "https://www.realtor.com/1",
+      primaryPhoto: "https://ap.rdcpix.com/1.jpg",
       address: "100 Close St, Bellevue, WA 98004",
       status: "off_market",
       price: { effective: 1100000, source: "avm", listPrice: null, avm: 1100000 },
@@ -22,6 +23,7 @@ function makeStubProvider(): PropertyProvider {
     {
       id: "homeharvest:2",
       url: "https://www.realtor.com/2",
+      primaryPhoto: null,
       address: "200 Far St, Tacoma, WA 98402",
       status: "for_sale",
       price: { effective: 650000, source: "list_price", listPrice: 650000, avm: 640000 },
@@ -143,6 +145,7 @@ describe("home-scout CLI", () => {
     const parsed = JSON.parse(out.join(""));
     expect(parsed.count).toBe(1);
     expect(parsed.homes[0].id).toBe("homeharvest:1");
+    expect(parsed.homes[0].primaryPhoto).toBe("https://ap.rdcpix.com/1.jpg");
     expect(parsed.homes[0].distanceMiles).toBeLessThan(1);
   });
 
@@ -168,7 +171,70 @@ describe("home-scout CLI", () => {
 
     const parsed = JSON.parse(out.join(""));
     expect(parsed.description).toContain("pool");
+    expect(parsed.primaryPhoto).toBe("https://ap.rdcpix.com/1.jpg");
     expect(parsed.features.hasPool).toBe(true);
     expect(parsed.distanceMiles).toBeLessThan(1);
+  });
+
+  it("inspect text mode prints Photo when present and omits it when null", async () => {
+    const withPhotoOut: string[] = [];
+    const withPhotoProgram = createProgram({
+      provider: makeStubProvider(),
+      geocode: async (q) => ({ label: q, lat: 47.6101, lng: -122.2015 }),
+      stdout: (s) => withPhotoOut.push(s),
+      stderr: () => {},
+      isTTY: true,
+    });
+
+    await withPhotoProgram.parseAsync(["node", "home-scout", "inspect", "homeharvest:1"]);
+    expect(withPhotoOut.join("")).toContain("Photo: https://ap.rdcpix.com/1.jpg");
+
+    const noPhotoProvider: PropertyProvider = {
+      async scout() {
+        return [];
+      },
+      async inspect() {
+        return {
+          id: "homeharvest:2",
+          url: "https://www.realtor.com/2",
+          primaryPhoto: null,
+          address: "200 Far St, Tacoma, WA 98402",
+          status: "for_sale",
+          price: { effective: 650000, source: "list_price", listPrice: 650000, avm: 640000 },
+          sqft: 2000,
+          beds: 3,
+          baths: 2,
+          yearBuilt: 2005,
+          lotSqft: 5000,
+          distanceMiles: null,
+          lat: 47.2529,
+          lng: -122.4443,
+          description: "No photo listed.",
+          features: {
+            hasPool: null,
+            parking: null,
+            lotSqft: 5000,
+            hoaFee: null,
+            tags: [],
+          },
+          locationDetails: {
+            neighborhoods: null,
+            county: "Pierce",
+            zipCode: "98402",
+          },
+        };
+      },
+    };
+    const noPhotoOut: string[] = [];
+    const noPhotoProgram = createProgram({
+      provider: noPhotoProvider,
+      geocode: async (q) => ({ label: q, lat: 47.6101, lng: -122.2015 }),
+      stdout: (s) => noPhotoOut.push(s),
+      stderr: () => {},
+      isTTY: true,
+    });
+
+    await noPhotoProgram.parseAsync(["node", "home-scout", "inspect", "homeharvest:2"]);
+    expect(noPhotoOut.join("")).not.toContain("Photo:");
   });
 });

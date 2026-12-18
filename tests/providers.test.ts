@@ -59,6 +59,7 @@ describe("HomeHarvestProvider", () => {
             {
               property_id: "12345",
               property_url: "https://www.realtor.com/realestateandhomes-detail/12345",
+              primary_photo: "https://ap.rdcpix.com/12345.jpg",
               formatted_address: "100 Pine St, Bellevue, WA 98004",
               status: "OFF_MARKET",
               list_price: null,
@@ -88,6 +89,7 @@ describe("HomeHarvestProvider", () => {
     expect(homes[0]).toEqual({
       id: "homeharvest:12345",
       url: "https://www.realtor.com/realestateandhomes-detail/12345",
+      primaryPhoto: "https://ap.rdcpix.com/12345.jpg",
       address: "100 Pine St, Bellevue, WA 98004",
       status: "off_market",
       price: {
@@ -116,6 +118,7 @@ describe("HomeHarvestProvider", () => {
             {
               property_id: "999",
               property_url: "https://www.realtor.com/realestateandhomes-detail/999",
+              primary_photo: "https://ap.rdcpix.com/999.jpg",
               formatted_address: "200 Oak Ave, Seattle, WA 98101",
               status: "FOR_SALE",
               list_price: 950000,
@@ -144,10 +147,44 @@ describe("HomeHarvestProvider", () => {
 
     const details = await provider.inspect("200 Oak Ave, Seattle, WA 98101");
     expect(details).not.toBeNull();
+    expect(details!.primaryPhoto).toBe("https://ap.rdcpix.com/999.jpg");
     expect(details!.description).toContain("heated pool");
     expect(details!.features.hasPool).toBe(true);
     expect(details!.features.tags).toContain("fenced_yard");
     expect(details!.locationDetails.county).toBe("King");
+  });
+
+  it("sets primaryPhoto to null when primary_photo is missing or empty", async () => {
+    const provider = new HomeHarvestProvider({
+      runHelper: async () => ({
+        exitCode: 0,
+        stdout: JSON.stringify({
+          records: [
+            {
+              property_id: "1",
+              formatted_address: "1 Missing Photo Ln",
+              status: "OFF_MARKET",
+            },
+            {
+              property_id: "2",
+              formatted_address: "2 Empty Photo Ln",
+              status: "FOR_SALE",
+              primary_photo: "   ",
+            },
+          ],
+        }),
+        stderr: "",
+      }),
+    });
+
+    const homes = await provider.scout({
+      location: "Bellevue, WA",
+      includeOffMarket: true,
+      limit: 10,
+    });
+
+    expect(homes[0]!.primaryPhoto).toBeNull();
+    expect(homes[1]!.primaryPhoto).toBeNull();
   });
 
   it("throws PROVIDER_UNAVAILABLE when homeharvest python package is missing", async () => {

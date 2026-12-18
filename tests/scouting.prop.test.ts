@@ -49,6 +49,7 @@ function makeHome(
   return {
     id: "home:1",
     url: null,
+    primaryPhoto: null,
     address: "123 Test St",
     status,
     price: {
