@@ -2223,10 +2223,2268 @@ ${details.description}` : ""
 `);
 }
 
+// node_modules/ky/distribution/errors/KyError.js
+class KyError extends Error {
+  name = "KyError";
+  get isKyError() {
+    return true;
+  }
+}
+
+// node_modules/ky/distribution/errors/HTTPError.js
+class HTTPError extends KyError {
+  name = "HTTPError";
+  response;
+  request;
+  options;
+  data;
+  constructor(response, request, options) {
+    const code = response.status || response.status === 0 ? response.status : "";
+    const title = response.statusText ?? "";
+    const status = `${code} ${title}`.trim();
+    const reason = status ? `status code ${status}` : "an unknown error";
+    super(`Request failed with ${reason}: ${request.method} ${request.url}`);
+    this.response = response;
+    this.request = request;
+    this.options = options;
+  }
+}
+
+// node_modules/ky/distribution/errors/NetworkError.js
+class NetworkError extends KyError {
+  name = "NetworkError";
+  request;
+  constructor(request, options) {
+    super(`Request failed due to a network error: ${request.method} ${request.url}`, options);
+    this.request = request;
+  }
+}
+
+// node_modules/ky/distribution/utils/is.js
+var isObject = (value) => value !== null && typeof value === "object";
+var isNonArrayObject = (value) => isObject(value) && !Array.isArray(value);
+var isNonNegativeNumber = (value) => typeof value === "number" && value >= 0;
+var objectToString = Object.prototype.toString;
+var isError = (value) => value instanceof Error || objectToString.call(value) === "[object Error]";
+var isRequest = (value) => value instanceof globalThis.Request || objectToString.call(value) === "[object Request]";
+var isRequestInstance = (value) => {
+  const globalRequest = globalThis.Request;
+  if (value instanceof globalRequest) {
+    return true;
+  }
+  if (!isObject(value)) {
+    return false;
+  }
+  const requestPrototype = globalRequest.prototype;
+  let prototype = Reflect.getPrototypeOf(value);
+  while (prototype) {
+    if (Object.prototype.isPrototypeOf.call(prototype, requestPrototype) && Object.getOwnPropertyDescriptor(prototype, Symbol.toStringTag)?.value === "Request") {
+      return true;
+    }
+    prototype = Reflect.getPrototypeOf(prototype);
+  }
+  return false;
+};
+var isResponse = (value) => value instanceof globalThis.Response || objectToString.call(value) === "[object Response]";
+
+// node_modules/ky/distribution/errors/NonError.js
+class NonError extends Error {
+  static wrap(value) {
+    return isError(value) ? value : new NonError(value);
+  }
+  name = "NonError";
+  value;
+  constructor(value) {
+    let message = "Non-error value was thrown";
+    try {
+      if (typeof value === "string") {
+        message = value;
+      } else if (isObject(value) && "message" in value && typeof value.message === "string") {
+        message = value.message;
+      }
+    } catch {}
+    super(message);
+    this.value = value;
+  }
+}
+
+// node_modules/ky/distribution/errors/ForceRetryError.js
+class ForceRetryError extends KyError {
+  name = "ForceRetryError";
+  customDelay;
+  code;
+  customRequest;
+  constructor(options) {
+    if (options === null) {
+      throw new TypeError("The `ky.retry()` options must be an object");
+    }
+    const delay = options?.delay;
+    if (delay !== undefined && !isNonNegativeNumber(delay)) {
+      throw new TypeError("The `ky.retry()` `delay` option must be a non-negative number or `Infinity`");
+    }
+    if (options?.code !== undefined && typeof options.code !== "string") {
+      throw new TypeError("The `ky.retry()` `code` option must be a string");
+    }
+    if (options?.request !== undefined && !isRequest(options.request)) {
+      throw new TypeError("The `ky.retry()` `request` option must be a `Request`");
+    }
+    const cause = options?.cause === undefined ? undefined : NonError.wrap(options.cause);
+    super(options?.code === undefined ? "Forced retry" : `Forced retry: ${options.code}`, cause ? { cause } : undefined);
+    this.customDelay = options?.delay;
+    this.code = options?.code;
+    this.customRequest = options?.request;
+  }
+}
+
+// node_modules/ky/distribution/errors/SchemaValidationError.js
+class SchemaValidationError extends Error {
+  name = "SchemaValidationError";
+  issues;
+  constructor(issues) {
+    super("Response schema validation failed");
+    this.issues = issues;
+  }
+}
+
+// node_modules/ky/distribution/errors/TimeoutError.js
+class TimeoutError extends KyError {
+  name = "TimeoutError";
+  request;
+  constructor(request) {
+    super(`Request timed out: ${request.method} ${request.url}`);
+    this.request = request;
+  }
+}
+
+// node_modules/ky/distribution/core/constants.js
+var supportsRequestStreams = (() => {
+  if (typeof globalThis.ReadableStream !== "function" || typeof globalThis.Request !== "function") {
+    return false;
+  }
+  let duplexAccessed = false;
+  try {
+    const hasContentType = new globalThis.Request("https://empty.invalid", {
+      body: new globalThis.ReadableStream,
+      method: "POST",
+      get duplex() {
+        duplexAccessed = true;
+        return "half";
+      }
+    }).headers.has("Content-Type");
+    const isBunOrDeno = "Bun" in globalThis || "Deno" in globalThis;
+    return (duplexAccessed || isBunOrDeno) && !hasContentType;
+  } catch {
+    return false;
+  }
+})();
+var supportsAbortController = typeof globalThis.AbortController === "function";
+var supportsAbortSignal = typeof globalThis.AbortSignal === "function" && typeof globalThis.AbortSignal.any === "function";
+var supportsResponseStreams = typeof globalThis.ReadableStream === "function";
+var supportsFormData = typeof globalThis.FormData === "function";
+var requestMethods = ["get", "post", "put", "patch", "head", "delete", "query"];
+var validate = () => {
+  return;
+};
+validate();
+var responseTypes = {
+  json: "application/json",
+  text: "text/*",
+  formData: "multipart/form-data",
+  arrayBuffer: "*/*",
+  blob: "*/*",
+  bytes: "*/*"
+};
+var getSupportedResponseTypes = () => Object.keys(responseTypes).filter((type) => type !== "bytes" || typeof globalThis.Response?.prototype?.bytes === "function");
+var maxSafeTimeout = 2147483647;
+var usualFormBoundarySize = 40;
+var stop = Symbol.for("ky.stop");
+
+class RetryMarker {
+  get isRetryMarker() {
+    return true;
+  }
+  options;
+  constructor(options) {
+    this.options = options;
+  }
+}
+var isRetryMarker = (value) => value instanceof RetryMarker || value?.isRetryMarker === true;
+var retry = (options) => new RetryMarker(options);
+var beforeRetryOptionKeys = ["onUploadProgress", "onDownloadProgress", "timeout", "fetch", "throwHttpErrors"];
+var kyOptionKeys = {
+  json: true,
+  parseJson: true,
+  stringifyJson: true,
+  searchParams: true,
+  baseUrl: true,
+  prefix: true,
+  retry: true,
+  timeout: true,
+  totalTimeout: true,
+  maxResponseSize: true,
+  hooks: true,
+  throwHttpErrors: true,
+  onDownloadProgress: true,
+  onUploadProgress: true,
+  fetch: true,
+  context: true
+};
+var requestOptionsRegistry = {
+  method: true,
+  headers: true,
+  body: true,
+  mode: true,
+  credentials: true,
+  cache: true,
+  redirect: true,
+  referrer: true,
+  referrerPolicy: true,
+  integrity: true,
+  keepalive: true,
+  signal: true,
+  window: true,
+  duplex: true
+};
+
+// node_modules/ky/distribution/errors/ResponseSizeError.js
+class ResponseSizeError extends KyError {
+  name = "ResponseSizeError";
+  request;
+  maxResponseSize;
+  constructor(request, maxResponseSize) {
+    super(`Response body exceeded ${maxResponseSize} bytes: ${request.method} ${request.url}`);
+    this.request = request;
+    this.maxResponseSize = maxResponseSize;
+  }
+}
+
+// node_modules/ky/distribution/utils/body.js
+var encoder = new TextEncoder;
+var responseSizeErrors = new WeakMap;
+var nullBodyStatuses = new Set([101, 103, 204, 205, 304]);
+var cancelBody = (value, keep) => {
+  const body = value?.body;
+  if (body && body !== keep?.body) {
+    body.cancel().catch(() => {
+      return;
+    });
+  }
+};
+var getContentLength = (headers) => Math.max(0, Number(headers.get("content-length")) || 0);
+var getStringByteLength = (value) => encoder.encode(value).byteLength;
+var normalizeLineBreaks = (value) => value.replaceAll(/\r\n|\r|\n/g, `\r
+`);
+var escapeFormDataName = (name) => name.replaceAll(`
+`, "%0A").replaceAll("\r", "%0D").replaceAll('"', "%22");
+var getBodySize = (body) => {
+  if (!body) {
+    return 0;
+  }
+  if (body instanceof FormData) {
+    let size = 0;
+    for (const [key, value] of body) {
+      size += usualFormBoundarySize + 4;
+      size += getStringByteLength(`Content-Disposition: form-data; name="${escapeFormDataName(normalizeLineBreaks(key))}"`);
+      if (value instanceof Blob) {
+        size += getStringByteLength(`; filename="${escapeFormDataName(value.name ?? "")}"`);
+        size += getStringByteLength(`\r
+Content-Type: ${value.type || "application/octet-stream"}`);
+      }
+      size += 4;
+      size += typeof value === "string" ? getStringByteLength(normalizeLineBreaks(value)) : value.size;
+      size += 2;
+    }
+    return size === 0 ? 0 : size + usualFormBoundarySize + 6;
+  }
+  if (body instanceof Blob) {
+    return body.size;
+  }
+  if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) {
+    return body.byteLength;
+  }
+  if (typeof body === "string") {
+    return getStringByteLength(body);
+  }
+  if (body instanceof URLSearchParams) {
+    return getStringByteLength(body.toString());
+  }
+  return 0;
+};
+var withProgress = (stream, totalBytes, onProgress) => {
+  let previousChunk;
+  let transferredBytes = 0;
+  return stream.pipeThrough(new TransformStream({
+    transform(currentChunk, controller) {
+      controller.enqueue(currentChunk);
+      if (previousChunk) {
+        transferredBytes += previousChunk.byteLength;
+        let percent = totalBytes === 0 ? 0 : transferredBytes / totalBytes;
+        if (percent >= 1) {
+          percent = 1 - Number.EPSILON;
+        }
+        const reportedTotalBytes = totalBytes === 0 ? 0 : Math.max(totalBytes, transferredBytes);
+        onProgress?.({ percent, totalBytes: reportedTotalBytes, transferredBytes }, previousChunk);
+      }
+      previousChunk = currentChunk;
+    },
+    flush() {
+      const finalChunk = previousChunk ?? new Uint8Array;
+      transferredBytes += finalChunk.byteLength;
+      onProgress?.({ percent: 1, totalBytes: transferredBytes, transferredBytes }, finalChunk);
+    }
+  }));
+};
+var copyResponseMetadata = (response, originalResponse, getError = originalResponse.body ? responseSizeErrors.get(originalResponse.body) : undefined) => {
+  const nativeClone = response.clone.bind(response);
+  if (response.body && getError) {
+    responseSizeErrors.set(response.body, getError);
+    for (const type of Object.keys(responseTypes)) {
+      if (typeof response[type] !== "function") {
+        continue;
+      }
+      const nativeMethod = response[type].bind(response);
+      Object.defineProperty(response, type, {
+        async value() {
+          try {
+            return await nativeMethod();
+          } catch (error) {
+            throw getError() ?? error;
+          }
+        },
+        writable: true,
+        configurable: true
+      });
+    }
+  }
+  Object.defineProperties(response, {
+    url: { value: originalResponse.url },
+    redirected: { value: originalResponse.redirected },
+    type: { value: originalResponse.type },
+    headers: { value: originalResponse.headers },
+    clone: {
+      value() {
+        const clone = nativeClone();
+        if (response.body && getError) {
+          responseSizeErrors.set(response.body, getError);
+        }
+        return copyResponseMetadata(clone, response);
+      },
+      writable: true,
+      configurable: true
+    }
+  });
+  return response;
+};
+var wrappableBody = (response) => {
+  const { body } = response;
+  if (!body || response.bodyUsed || body.locked || nullBodyStatuses.has(response.status)) {
+    return;
+  }
+  return body;
+};
+var limitResponseSize = (response, request, maxResponseSize) => {
+  const originalBody = wrappableBody(response);
+  if (!originalBody || maxResponseSize === Number.POSITIVE_INFINITY) {
+    return response;
+  }
+  let transferredBytes = 0;
+  let sizeError;
+  const getOriginalSizeError = responseSizeErrors.get(originalBody);
+  const body = originalBody.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      transferredBytes += chunk.byteLength;
+      if (transferredBytes > maxResponseSize) {
+        sizeError = new ResponseSizeError(request, maxResponseSize);
+        throw sizeError;
+      }
+      controller.enqueue(chunk);
+    }
+  }));
+  return copyResponseMetadata(new Response(body, response), response, () => sizeError ?? getOriginalSizeError?.());
+};
+var streamResponse = (response, onDownloadProgress) => {
+  const originalBody = wrappableBody(response);
+  if (!originalBody) {
+    return response;
+  }
+  const contentEncoding = response.headers.get("content-encoding")?.toLowerCase();
+  const isContentCoded = Boolean(contentEncoding) && contentEncoding !== "identity";
+  const totalBytes = isContentCoded ? 0 : getContentLength(response.headers);
+  const body = withProgress(originalBody, totalBytes, onDownloadProgress);
+  return copyResponseMetadata(new Response(body, response), response);
+};
+var streamRequest = (request, onUploadProgress, originalBody) => {
+  if (!request.body || request.bodyUsed || request.body.locked || request.keepalive || request.mode === "no-cors" || !isRequestInstance(request)) {
+    return request;
+  }
+  const totalBytes = getBodySize(originalBody ?? request.body) || getContentLength(request.headers);
+  return new Request(request, {
+    duplex: "half",
+    body: withProgress(request.body, totalBytes, onUploadProgress),
+    headers: request.headers,
+    referrer: request.referrer,
+    referrerPolicy: request.referrerPolicy
+  });
+};
+
+// node_modules/ky/distribution/utils/merge.js
+var replaceSymbol = Symbol.for("ky.replaceOption");
+var getReplaceState = (value) => isObject(value) && value[replaceSymbol] === true ? {
+  isReplace: true,
+  value: value.value
+} : {
+  isReplace: false,
+  value
+};
+var validateAndMerge = (...sources) => {
+  for (const source of sources) {
+    if (source !== undefined && !isNonArrayObject(source)) {
+      throw new TypeError("The `options` argument must be an object");
+    }
+  }
+  return deepMerge({}, ...sources);
+};
+var mergeHeaders = (source1 = {}, source2 = {}) => {
+  const result = new globalThis.Headers(source1);
+  for (const [key, value] of Object.entries(toHeaderObject(source2))) {
+    if (value === undefined) {
+      result.delete(key);
+    } else {
+      result.set(key, value);
+    }
+  }
+  return result;
+};
+var isPlainObject = (value) => {
+  if (!isNonArrayObject(value)) {
+    return false;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
+var isMergeable = (value) => isPlainObject(value) || Array.isArray(value);
+var cloneShallow = (value) => {
+  if (value instanceof URLSearchParams) {
+    const copy = new URLSearchParams(value);
+    const deleted = value[deletedParametersSymbol];
+    if (deleted) {
+      copy[deletedParametersSymbol] = new Set(deleted);
+    }
+    return copy;
+  }
+  if (Array.isArray(value)) {
+    return [...value];
+  }
+  if (isPlainObject(value)) {
+    const copy = { ...value };
+    return copy;
+  }
+  return value;
+};
+var cloneSearchParameters = (value) => Array.isArray(value) ? value.map((parameter) => cloneShallow(parameter)) : cloneShallow(value);
+var cloneDeep = (value, seen = new WeakMap) => {
+  if (!isMergeable(value)) {
+    return value;
+  }
+  const existingCopy = seen.get(value);
+  if (existingCopy) {
+    return existingCopy;
+  }
+  if (Array.isArray(value)) {
+    const copy2 = [];
+    seen.set(value, copy2);
+    for (const item of value) {
+      copy2.push(cloneDeep(item, seen));
+    }
+    return copy2;
+  }
+  const copy = Object.getPrototypeOf(value) === null ? Object.create(null) : {};
+  seen.set(value, copy);
+  for (const key of Reflect.ownKeys(value)) {
+    if (!Object.prototype.propertyIsEnumerable.call(value, key)) {
+      continue;
+    }
+    Object.defineProperty(copy, key, {
+      value: cloneDeep(value[key], seen),
+      writable: true,
+      enumerable: true,
+      configurable: true
+    });
+  }
+  return copy;
+};
+var toHeaderObject = (source) => {
+  if (isPlainObject(source)) {
+    return source;
+  }
+  const isHeadersInstance = source instanceof globalThis.Headers;
+  const result = {};
+  for (const [key, value] of new globalThis.Headers(source).entries()) {
+    result[key] = isHeadersInstance && value === "undefined" ? undefined : value;
+  }
+  return result;
+};
+var mergeHeaderContainers = (source1, source2) => {
+  const result = new Map;
+  for (const [key, value] of [...Object.entries(toHeaderObject(source1)), ...Object.entries(toHeaderObject(source2))]) {
+    result.set(key.toLowerCase(), value);
+  }
+  return Object.fromEntries(result);
+};
+function newHookValue(original, incoming, property) {
+  if (Object.hasOwn(incoming, property) && incoming[property] === undefined) {
+    return [];
+  }
+  const { isReplace, value } = getReplaceState(incoming[property]);
+  if (value !== undefined && (!Array.isArray(value) || !value.every((hook) => typeof hook === "function"))) {
+    throw new TypeError(`\`hooks.${property}\` must be an array of functions`);
+  }
+  const originalHooks = isReplace ? [] : original[property] ?? [];
+  return [...originalHooks, ...value ?? []];
+}
+var mergeHooks = (original = {}, incoming = {}) => {
+  if (!isNonArrayObject(incoming)) {
+    throw new TypeError("The `hooks` option must be an object");
+  }
+  return {
+    init: newHookValue(original, incoming, "init"),
+    beforeRequest: newHookValue(original, incoming, "beforeRequest"),
+    beforeRetry: newHookValue(original, incoming, "beforeRetry"),
+    beforeError: newHookValue(original, incoming, "beforeError"),
+    afterResponse: newHookValue(original, incoming, "afterResponse")
+  };
+};
+var deletedParametersSymbol = Symbol("deletedParameters");
+var resolveItemMarkers = (value, resolveItem) => {
+  let resolved;
+  for (const [key, item] of Object.entries(value)) {
+    const replacement = resolveItem(item);
+    if (replacement !== item) {
+      resolved ??= Array.isArray(value) ? [...value] : { ...value };
+      resolved[key] = replacement;
+    }
+  }
+  return resolved ?? value;
+};
+var userDataOptions = new Set(["json", "context"]);
+var resolveReplaceMarkers = (value, resolved) => {
+  if (!isMergeable(value)) {
+    return value;
+  }
+  if (resolved.has(value)) {
+    return resolved.get(value);
+  }
+  resolved.set(value, value);
+  const resolveItem = (item) => resolveReplaceMarkers(getReplaceState(item).value, resolved);
+  const result = resolveItemMarkers(value, resolveItem);
+  resolved.set(value, result);
+  return result;
+};
+var appendSearchParameters = (target, source) => {
+  const result = new URLSearchParams;
+  const deleted = new Set;
+  for (const input of [target, source]) {
+    if (input instanceof URLSearchParams) {
+      const inputDeleted = input[deletedParametersSymbol];
+      if (inputDeleted) {
+        for (const key of inputDeleted) {
+          result.delete(key);
+          deleted.add(key);
+        }
+      }
+      for (const [key, value] of input.entries()) {
+        result.append(key, value);
+      }
+    } else if (Array.isArray(input)) {
+      for (const pair of input) {
+        if (!Array.isArray(pair) || pair.length !== 2) {
+          throw new TypeError("Array search parameters must be provided in [[key, value], ...] format");
+        }
+        const key = String(pair[0]);
+        const { isReplace, value } = getReplaceState(pair[1]);
+        if (isReplace) {
+          result.delete(key);
+        }
+        result.append(key, String(value));
+      }
+    } else if (isObject(input)) {
+      for (const [key, value] of Object.entries(input)) {
+        const { isReplace, value: entry } = getReplaceState(value);
+        if (entry === undefined || isReplace) {
+          result.delete(key);
+        }
+        if (entry === undefined) {
+          deleted.add(key);
+        } else {
+          result.append(key, String(entry));
+        }
+      }
+    } else {
+      const parameters = new URLSearchParams(input);
+      for (const [key, value] of parameters.entries()) {
+        result.append(key, value);
+      }
+    }
+  }
+  if (deleted.size > 0) {
+    result[deletedParametersSymbol] = deleted;
+  }
+  return result;
+};
+var getRootOptionEntries = (options) => {
+  const entries = Object.entries(options);
+  for (const key of ["headers", "hooks"]) {
+    if (!entries.some(([option]) => option === key) && Object.hasOwn(options, key)) {
+      entries.push([key, options[key]]);
+    }
+  }
+  return entries;
+};
+var deepMergeInternal = (isRoot, ...sources) => {
+  let returnValue = {};
+  let searchParameters;
+  const signals = [];
+  for (const source of sources) {
+    if (Array.isArray(source)) {
+      if (!Array.isArray(returnValue)) {
+        returnValue = [];
+      }
+      returnValue = [...returnValue, ...source];
+    } else if (isObject(source)) {
+      const entries = isRoot ? getRootOptionEntries(source) : Object.entries(source);
+      for (let [key, value] of entries) {
+        const replaceState = getReplaceState(value);
+        const { isReplace } = replaceState;
+        value = replaceState.value;
+        const isRootSignal = isRoot && key === "signal";
+        if (isRootSignal && (isReplace || value === undefined)) {
+          signals.length = 0;
+        }
+        if (isRootSignal && value instanceof globalThis.AbortSignal) {
+          signals.push(value);
+          continue;
+        }
+        if (isRoot && key === "headers" && value === null) {
+          throw new TypeError("The `headers` option must not be `null`. Use `undefined` to clear it.");
+        }
+        if (isRoot && key === "hooks" && (isReplace || value !== undefined)) {
+          returnValue.hooks = mergeHooks(isReplace ? {} : returnValue.hooks, value);
+          continue;
+        }
+        if (isRoot && key === "headers" && (isReplace || isObject(value))) {
+          returnValue.headers = mergeHeaderContainers(isReplace ? {} : returnValue.headers ?? {}, value);
+          continue;
+        }
+        if (isRoot && key === "context") {
+          if (value !== undefined && !isNonArrayObject(value)) {
+            throw new TypeError("The `context` option must be an object");
+          }
+          const inheritedContext = value === undefined || isReplace ? undefined : returnValue.context;
+          returnValue = {
+            ...returnValue,
+            context: { ...inheritedContext, ...value }
+          };
+          continue;
+        }
+        if (isRoot && key === "searchParams") {
+          if (value === null) {
+            throw new TypeError("The `searchParams` option must not be `null`. Use `undefined` to clear it.");
+          }
+          if (value === undefined) {
+            searchParameters = undefined;
+          } else if (isReplace || searchParameters === undefined) {
+            searchParameters = cloneSearchParameters(value);
+          } else {
+            searchParameters = appendSearchParameters(searchParameters, value);
+          }
+          continue;
+        }
+        if (isRoot && key === "retry" && value !== undefined && typeof value !== "number" && !isNonArrayObject(value)) {
+          throw new TypeError("`retry` must be a number or an object");
+        }
+        if (isRoot && key === "retry" && !isReplace) {
+          if (isObject(value) && typeof returnValue[key] === "number") {
+            returnValue = { ...returnValue, [key]: { limit: returnValue[key] } };
+          } else if (typeof value === "number" && isObject(returnValue[key])) {
+            value = { limit: value };
+          }
+        }
+        if (isRoot && key === "retry" && isPlainObject(value) && (isReplace || !isMergeable(returnValue[key]))) {
+          value = deepMergeInternal(false, {}, value);
+        } else if (!isReplace && isMergeable(returnValue[key]) && isMergeable(value) && Array.isArray(returnValue[key]) === Array.isArray(value)) {
+          value = deepMergeInternal(false, returnValue[key], value);
+        }
+        returnValue = { ...returnValue, [key]: value };
+      }
+    }
+  }
+  if (searchParameters !== undefined) {
+    returnValue.searchParams = searchParameters;
+  }
+  if (signals.length > 0) {
+    if (signals.length === 1) {
+      returnValue.signal = signals[0];
+    } else if (supportsAbortSignal) {
+      returnValue.signal = AbortSignal.any(signals);
+    } else {
+      returnValue.signal = signals.at(-1);
+    }
+  }
+  if (isRoot) {
+    for (const [key, value] of Object.entries(returnValue)) {
+      if (!userDataOptions.has(key)) {
+        returnValue[key] = resolveReplaceMarkers(value, new Map);
+      }
+    }
+  }
+  return returnValue;
+};
+var deepMerge = (...sources) => deepMergeInternal(true, ...sources);
+
+// node_modules/ky/distribution/utils/normalize.js
+var normalizeRequestMethod = (input) => requestMethods.includes(input.toLowerCase()) ? input.toUpperCase() : input;
+var caseInsensitiveMethods = new Set([...requestMethods, "options", "trace"]);
+var normalizeRetryMethod = (method) => caseInsensitiveMethods.has(method.toLowerCase()) ? method.toLowerCase() : method;
+var defaultRetryOptions = {
+  limit: 2,
+  methods: ["get", "put", "head", "delete", "options", "trace", "query"],
+  statusCodes: [408, 413, 429, 500, 502, 503, 504],
+  afterStatusCodes: [413, 429, 503],
+  maxRetryAfter: Number.POSITIVE_INFINITY,
+  backoffLimit: Number.POSITIVE_INFINITY,
+  delay: (attemptCount) => 0.3 * 2 ** (attemptCount - 1) * 1000,
+  jitter: undefined,
+  retryOnTimeout: false
+};
+var normalizeRetryOptions = (retry2 = {}) => {
+  if (typeof retry2 === "number") {
+    retry2 = { limit: retry2 };
+  }
+  if (!isNonArrayObject(retry2)) {
+    throw new TypeError("`retry` must be a number or an object");
+  }
+  const normalizedRetry = {
+    ...defaultRetryOptions,
+    ...Object.fromEntries(Object.entries(retry2).filter(([, value]) => value !== undefined))
+  };
+  if (!Number.isInteger(normalizedRetry.limit) || normalizedRetry.limit < 0) {
+    throw new TypeError("`retry.limit` must be a finite, non-negative integer");
+  }
+  for (const key of ["methods", "statusCodes", "afterStatusCodes"]) {
+    if (!Array.isArray(normalizedRetry[key])) {
+      throw new Error(`retry.${key} must be an array`);
+    }
+  }
+  for (const [key, isValid] of [
+    ["methods", (value) => typeof value === "string"],
+    ["statusCodes", Number.isInteger],
+    ["afterStatusCodes", Number.isInteger]
+  ]) {
+    if (normalizedRetry[key].some((value) => !isValid(value))) {
+      throw new TypeError(`\`retry.${key}\` must only contain ${key === "methods" ? "strings" : "numbers"}`);
+    }
+  }
+  for (const key of ["maxRetryAfter", "backoffLimit"]) {
+    if (!isNonNegativeNumber(normalizedRetry[key])) {
+      throw new TypeError(`\`retry.${key}\` must be a non-negative number or \`Infinity\``);
+    }
+  }
+  for (const key of ["delay", "shouldRetry"]) {
+    if (normalizedRetry[key] !== undefined && typeof normalizedRetry[key] !== "function") {
+      throw new TypeError(`\`retry.${key}\` must be a function`);
+    }
+  }
+  if (normalizedRetry.jitter !== undefined && typeof normalizedRetry.jitter !== "boolean" && typeof normalizedRetry.jitter !== "function") {
+    throw new TypeError("`retry.jitter` must be a boolean or a function");
+  }
+  if (typeof normalizedRetry.retryOnTimeout !== "boolean") {
+    throw new TypeError("`retry.retryOnTimeout` must be a boolean");
+  }
+  normalizedRetry.methods = normalizedRetry.methods.map((method) => normalizeRetryMethod(method));
+  normalizedRetry.statusCodes = [...normalizedRetry.statusCodes];
+  normalizedRetry.afterStatusCodes = [...normalizedRetry.afterStatusCodes];
+  return normalizedRetry;
+};
+
+// node_modules/ky/distribution/utils/timeout.js
+async function timeout(request, init, abortController, options) {
+  let timeoutId;
+  let timedOut = false;
+  try {
+    return await new Promise((resolve, reject) => {
+      timeoutId = setTimeout(() => {
+        timedOut = true;
+        abortController?.abort();
+        reject(new TimeoutError(request));
+      }, options.timeout);
+      const { fetch: fetch2 } = options;
+      fetch2(request, init).then((response) => {
+        if (timedOut) {
+          cancelBody(response);
+          return;
+        }
+        resolve(response);
+      }).catch(reject);
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+// node_modules/ky/distribution/utils/delay.js
+async function delay(ms, { signal }) {
+  return new Promise((resolve, reject) => {
+    if (signal) {
+      signal.throwIfAborted();
+      signal.addEventListener("abort", abortHandler, { once: true });
+    }
+    function abortHandler() {
+      clearTimeout(timeoutId);
+      reject(signal.reason);
+    }
+    const timeoutId = setTimeout(() => {
+      signal?.removeEventListener("abort", abortHandler);
+      resolve();
+    }, ms);
+  });
+}
+
+// node_modules/ky/distribution/utils/options.js
+var findUnknownOptions = (options) => {
+  const unknownOptions = {};
+  for (const key of Object.keys(options)) {
+    if (!Object.hasOwn(requestOptionsRegistry, key) && !Object.hasOwn(kyOptionKeys, key)) {
+      Object.defineProperty(unknownOptions, key, {
+        value: options[key],
+        writable: true,
+        enumerable: true,
+        configurable: true
+      });
+    }
+  }
+  return unknownOptions;
+};
+var hasSearchParameters = (search) => {
+  if (search === undefined) {
+    return false;
+  }
+  if (search === null) {
+    throw new TypeError("The `searchParams` option must not be `null`. Use `undefined` to clear it.");
+  }
+  if (Array.isArray(search)) {
+    return search.length > 0;
+  }
+  if (search instanceof URLSearchParams) {
+    return search.size > 0 || Boolean(search[deletedParametersSymbol]?.size);
+  }
+  if (typeof search === "object") {
+    return Object.keys(search).length > 0;
+  }
+  if (typeof search === "string") {
+    return search.trim().length > 0;
+  }
+  return Boolean(search);
+};
+
+// node_modules/ky/distribution/utils/is-network-error.js
+var errorMessages = new Set([
+  "network error",
+  "NetworkError when attempting to fetch resource.",
+  "The Internet connection appears to be offline.",
+  "Network request failed",
+  "fetch failed",
+  "terminated",
+  " A network error occurred.",
+  "Network connection lost"
+]);
+function isRawNetworkError(error) {
+  if (!error || !isError(error) || error.name !== "TypeError" || typeof error.message !== "string") {
+    return false;
+  }
+  const { message, stack } = error;
+  if (message === "Load failed" || message.startsWith("Load failed (") && message.endsWith(")")) {
+    return stack === undefined || "__sentry_captured__" in error;
+  }
+  if (message.startsWith("error sending request for url")) {
+    return true;
+  }
+  if (message === "Failed to fetch" || message.startsWith("Failed to fetch (") && message.endsWith(")")) {
+    return true;
+  }
+  return errorMessages.has(message);
+}
+
+// node_modules/ky/distribution/utils/type-guards.js
+var isErrorType = (error, errorType) => error instanceof errorType || isKyError(error) && error.name === errorType.name;
+function isKyError(error) {
+  return error?.isKyError === true;
+}
+function isHTTPError(error) {
+  return isErrorType(error, HTTPError);
+}
+function isNetworkError(error) {
+  return isErrorType(error, NetworkError);
+}
+function isTimeoutError(error) {
+  return isErrorType(error, TimeoutError);
+}
+function isForceRetryError(error) {
+  return isErrorType(error, ForceRetryError);
+}
+function isResponseSizeError(error) {
+  return isErrorType(error, ResponseSizeError);
+}
+
+// node_modules/ky/distribution/core/retry-timing.js
+var timestampThresholdSeconds = 1e9;
+var delayPattern = /^\d+$/;
+var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var imfDatePattern = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$/;
+var rfc850DatePattern = /^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{2}) (\d{2}):(\d{2}):(\d{2}) GMT$/;
+var asctimeDatePattern = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{2}| \d) (\d{2}:\d{2}:\d{2}) (\d{4})$/;
+var getRetryTimingHeader = (headers) => {
+  for (const [name, allowTimestamp] of [
+    ["Retry-After", false],
+    ["RateLimit-Reset", true],
+    ["X-RateLimit-Retry-After", false],
+    ["X-RateLimit-Reset", true],
+    ["X-Rate-Limit-Reset", true]
+  ]) {
+    const value = headers.get(name);
+    if (value !== null) {
+      return { value, allowTimestamp };
+    }
+  }
+  return;
+};
+var createTimestamp = ({ year, month, day, hours, minutes, seconds }) => {
+  const monthIndex = months.indexOf(month);
+  const dayNumber = Number(day);
+  const hoursNumber = Number(hours);
+  const minutesNumber = Number(minutes);
+  const secondsNumber = Number(seconds);
+  if (monthIndex === -1 || hoursNumber > 23 || minutesNumber > 59 || secondsNumber > 60) {
+    return;
+  }
+  const normalizedSeconds = Math.min(secondsNumber, 59);
+  const date = new Date(Date.UTC(year, monthIndex, dayNumber, hoursNumber, minutesNumber, normalizedSeconds));
+  date.setUTCFullYear(year);
+  const timestamp = date.getTime();
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== monthIndex || date.getUTCDate() !== dayNumber || date.getUTCHours() !== hoursNumber || date.getUTCMinutes() !== minutesNumber || date.getUTCSeconds() !== normalizedSeconds) {
+    return;
+  }
+  return secondsNumber === 60 ? timestamp + 1000 : timestamp;
+};
+var getCapture = (match, index) => match[index];
+var parseDate = (value) => {
+  const imfDate = imfDatePattern.exec(value);
+  if (imfDate) {
+    return createTimestamp({
+      year: Number(getCapture(imfDate, 3)),
+      month: getCapture(imfDate, 2),
+      day: getCapture(imfDate, 1),
+      hours: getCapture(imfDate, 4),
+      minutes: getCapture(imfDate, 5),
+      seconds: getCapture(imfDate, 6)
+    });
+  }
+  const rfc850Date = rfc850DatePattern.exec(value);
+  if (rfc850Date) {
+    const now = new Date;
+    const twoDigitYear = Number(getCapture(rfc850Date, 3));
+    const currentCenturyYear = Math.floor(now.getUTCFullYear() / 100) * 100 + twoDigitYear;
+    const fiftyYearsFromNow = Date.UTC(now.getUTCFullYear() + 50, now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes(), now.getUTCSeconds(), now.getUTCMilliseconds());
+    let timestamp;
+    for (const year of [
+      currentCenturyYear - 100,
+      currentCenturyYear,
+      currentCenturyYear + 100
+    ]) {
+      const candidateTimestamp = createTimestamp({
+        year,
+        month: getCapture(rfc850Date, 2),
+        day: getCapture(rfc850Date, 1),
+        hours: getCapture(rfc850Date, 4),
+        minutes: getCapture(rfc850Date, 5),
+        seconds: getCapture(rfc850Date, 6)
+      });
+      if (candidateTimestamp !== undefined && candidateTimestamp <= fiftyYearsFromNow) {
+        timestamp = candidateTimestamp;
+      }
+    }
+    return timestamp;
+  }
+  const asctimeDate = asctimeDatePattern.exec(value);
+  if (asctimeDate) {
+    const time = getCapture(asctimeDate, 4);
+    const [hours, minutes, seconds] = time.split(":");
+    return createTimestamp({
+      year: Number(getCapture(asctimeDate, 5)),
+      month: getCapture(asctimeDate, 2),
+      day: getCapture(asctimeDate, 3).trim(),
+      hours,
+      minutes,
+      seconds
+    });
+  }
+  return;
+};
+var calculateRetryTimingDelay = ({ value, allowTimestamp }) => {
+  if (delayPattern.test(value)) {
+    let delay2 = Number(value) * 1000;
+    if (allowTimestamp && Number(value) >= timestampThresholdSeconds) {
+      delay2 -= Date.now();
+    }
+    return Math.max(0, delay2);
+  }
+  const timestamp = parseDate(value);
+  if (timestamp === undefined) {
+    return;
+  }
+  return Math.max(0, timestamp - Date.now());
+};
+
+// node_modules/ky/distribution/core/Ky.js
+var maxErrorResponseBodySize = 10 * 1024 * 1024;
+var prefixUrlRenamedErrorMessage = "The `prefixUrl` option has been renamed `prefix` in v2 and enhanced to allow slashes in input. See also the new `baseUrl` option for improved flexibility with standard URL resolution: https://github.com/sindresorhus/ky#baseurl";
+var timedOut = Symbol("timedOut");
+var getCurrentTime = () => globalThis.performance?.now() ?? Date.now();
+var raceWithTimeout = async (promise, milliseconds, sourceSignal) => {
+  const signal = sourceSignal ? AbortSignal.any([sourceSignal]) : undefined;
+  let timeoutId;
+  let abortListener;
+  try {
+    const abortPromise = new Promise((_resolve, reject) => {
+      signal?.throwIfAborted();
+      if (!signal) {
+        return;
+      }
+      abortListener = () => {
+        reject(signal.reason);
+      };
+      signal.addEventListener("abort", abortListener, { once: true });
+    });
+    const promises = [promise, abortPromise];
+    if (milliseconds !== Number.POSITIVE_INFINITY) {
+      promises.push(new Promise((resolve) => {
+        timeoutId = setTimeout(() => {
+          resolve(timedOut);
+        }, milliseconds);
+      }));
+    }
+    return await Promise.race(promises);
+  } finally {
+    clearTimeout(timeoutId);
+    if (abortListener) {
+      signal?.removeEventListener("abort", abortListener);
+    }
+    signal?.throwIfAborted();
+  }
+};
+var cancelReturnedBody = (value) => {
+  if (isResponse(value) || isRequest(value)) {
+    cancelBody(value);
+  }
+};
+var releaseWhenSettled = (operationPromise) => {
+  operationPromise.then(cancelReturnedBody).catch(() => {
+    return;
+  });
+};
+var createTextDecoder = (contentType) => {
+  const match = /;\s*charset\s*=\s*(?:"([^"]+)"|([^;,\s]+))/i.exec(contentType);
+  const charset = match?.[1] ?? match?.[2];
+  if (charset) {
+    try {
+      return new TextDecoder(charset);
+    } catch {}
+  }
+  return new TextDecoder;
+};
+var isJsonContentType = (contentType) => {
+  const mimeType = (contentType.split(";", 1)[0] ?? "").trim().toLowerCase();
+  if (!mimeType.endsWith("json")) {
+    return false;
+  }
+  const separator = mimeType.at(-5);
+  if (separator === "/") {
+    return true;
+  }
+  if (separator !== "." && separator !== "+" && separator !== "-") {
+    return false;
+  }
+  return mimeType.includes("/");
+};
+var readResponseText = async (response, milliseconds, signal) => {
+  const { body } = response;
+  if (!body) {
+    try {
+      return await raceWithTimeout(response.text(), milliseconds, signal);
+    } catch {
+      signal?.throwIfAborted();
+      return;
+    }
+  }
+  let reader;
+  try {
+    reader = body.getReader();
+  } catch {
+    return;
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  const decoder = isJsonContentType(contentType) ? new TextDecoder : createTextDecoder(contentType);
+  const chunks = [];
+  let totalBytes = 0;
+  const readAll = (async () => {
+    try {
+      for (;; ) {
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
+        }
+        totalBytes += value.byteLength;
+        if (totalBytes > maxErrorResponseBodySize) {
+          return;
+        }
+        chunks.push(decoder.decode(value, { stream: true }));
+      }
+    } catch (error) {
+      if (isResponseSizeError(error)) {
+        throw error;
+      }
+      return;
+    }
+    chunks.push(decoder.decode());
+    return chunks.join("");
+  })();
+  try {
+    return await raceWithTimeout(readAll, milliseconds, signal);
+  } finally {
+    reader.cancel().catch(() => {
+      return;
+    });
+  }
+};
+var invalidSchemaMessage = "The `schema` argument must follow the Standard Schema specification";
+var missingResponseMessage = "The request resolved without a response, so there is no body to read." + " This happens when a `beforeRetry` hook returns `ky.stop`. Throw from the hook instead of returning `ky.stop`.";
+var validateTimeoutOption = (value, name) => {
+  if (value === false) {
+    return;
+  }
+  if (!isNonNegativeNumber(value)) {
+    throw new TypeError(`The \`${name}\` option must be a non-negative number or \`false\``);
+  }
+  if (value > maxSafeTimeout) {
+    throw new RangeError(`The \`${name}\` option cannot be greater than ${maxSafeTimeout}`);
+  }
+};
+var withAttemptDefaults = ({ throwHttpErrors = true, timeout: timeout2 = 1e4, fetch: fetch2 = globalThis.fetch.bind(globalThis) }) => ({ throwHttpErrors, timeout: timeout2, fetch: fetch2 });
+var validateCallbackOptions = (options) => {
+  for (const key of ["parseJson", "stringifyJson", "fetch", "onDownloadProgress", "onUploadProgress"]) {
+    if (options[key] !== undefined && typeof options[key] !== "function") {
+      throw new TypeError(`The \`${key}\` option must be a function`);
+    }
+  }
+  const { throwHttpErrors } = options;
+  if (typeof throwHttpErrors !== "boolean" && typeof throwHttpErrors !== "function") {
+    throw new TypeError("The `throwHttpErrors` option must be a boolean or a function");
+  }
+};
+var leadingC0ControlOrSpacePattern = /^[\0-\u0020]+/g;
+var asciiTabOrNewLinePattern = /[\t\n\r]/g;
+var schemePattern = /^[a-z][\d+.a-z-]*:/i;
+var malformedHttpProtocolPattern = /^https?:(?!\/\/)/i;
+var isAbsoluteInput = (input) => schemePattern.test(input);
+var normalizeInputForProtocolCheck = (input) => input.replaceAll(leadingC0ControlOrSpacePattern, "").replaceAll(asciiTabOrNewLinePattern, "");
+var resolveInput = (input, prefix, baseUrl) => {
+  if (typeof input !== "string") {
+    return input;
+  }
+  if (prefix) {
+    const normalizedPrefix = prefix.replace(/\/+$/, "");
+    const normalizedInput = input.replace(/^\/+/, "");
+    input = `${normalizedPrefix}/${normalizedInput}`;
+  }
+  if (baseUrl) {
+    const normalizedInput = normalizeInputForProtocolCheck(input);
+    if (malformedHttpProtocolPattern.test(normalizedInput)) {
+      throw new TypeError("`input` url protocol must be followed by `//` when using `baseUrl`");
+    }
+    if (!isAbsoluteInput(normalizedInput)) {
+      return new URL(input, new Request(baseUrl).url);
+    }
+  }
+  return input;
+};
+var deleteSearchParameter = (url, key) => {
+  if (url.searchParams.has(key)) {
+    url.searchParams.delete(key);
+  }
+};
+var applySearchParameters = (url, searchParameters) => {
+  const deleted = searchParameters?.[deletedParametersSymbol];
+  if (deleted) {
+    for (const key of deleted) {
+      deleteSearchParameter(url, key);
+    }
+  }
+  if (typeof searchParameters === "string") {
+    const stringSearchParameters = searchParameters.replace(/^\?/, "");
+    if (stringSearchParameters !== "") {
+      url.search = url.search ? `${url.search}&${stringSearchParameters}` : `?${stringSearchParameters}`;
+    }
+  } else if (isNonArrayObject(searchParameters) && !(searchParameters instanceof URLSearchParams)) {
+    for (const [key, value] of Object.entries(searchParameters)) {
+      if (value === undefined) {
+        deleteSearchParameter(url, key);
+      } else {
+        url.searchParams.append(key, value);
+      }
+    }
+  } else {
+    for (const [key, value] of new URLSearchParams(searchParameters)) {
+      url.searchParams.append(key, value);
+    }
+  }
+};
+function cloneInitHookOptions(options) {
+  const clonedOptions = {
+    ...options,
+    headers: mergeHeaderContainers({}, options.headers ?? {}),
+    context: { ...options.context },
+    json: cloneDeep(options.json),
+    searchParams: cloneSearchParameters(options.searchParams),
+    retry: cloneDeep(options.retry)
+  };
+  return clonedOptions;
+}
+var validateJsonWithSchema = async (jsonValue, schema) => {
+  const standardSchema = isObject(schema) || typeof schema === "function" ? schema["~standard"] : undefined;
+  if (!isObject(standardSchema) || typeof standardSchema.validate !== "function") {
+    throw new TypeError(invalidSchemaMessage);
+  }
+  const validationResult = await standardSchema.validate(jsonValue);
+  if (validationResult.issues) {
+    throw new SchemaValidationError(validationResult.issues);
+  }
+  return validationResult.value;
+};
+
+class Ky {
+  static create(input, options) {
+    const initHooks = options.hooks?.init ?? [];
+    const initHookOptions = initHooks.length > 0 ? cloneInitHookOptions(options) : options;
+    for (const hook of initHooks) {
+      hook(initHookOptions);
+    }
+    const ky = new Ky(input, initHookOptions);
+    const result = (async () => {
+      let response;
+      try {
+        response = await ky.#run();
+        return response;
+      } catch (error) {
+        return await ky.#throwProcessedError(error);
+      } finally {
+        const originalRequest = ky.#originalRequest;
+        cancelBody(originalRequest, response);
+        if (originalRequest && ky.request !== originalRequest) {
+          cancelBody(ky.request, response);
+        }
+      }
+    })();
+    for (const type of getSupportedResponseTypes()) {
+      const mimeType = responseTypes[type];
+      result[type] = async (schema) => {
+        if (ky.request !== ky.#originalRequest) {
+          ky.request.headers.set("accept", ky.request.headers.get("accept") || mimeType);
+        }
+        const response = await result;
+        if (response === undefined) {
+          throw new TypeError(missingResponseMessage);
+        }
+        if (type !== "json") {
+          return ky.#raceBodyRead(async () => response[type](), response);
+        }
+        const text = await ky.#raceBodyRead(async () => response.text(), response);
+        const request = ky.#getResponseRequest(response);
+        let parsedResult;
+        try {
+          parsedResult = await ky.#raceWithTimeout(async () => {
+            const jsonValue = text === "" && schema !== undefined && !ky.#options.parseJson ? undefined : await ky.#parseJson(text, request, response);
+            if (schema === undefined) {
+              return jsonValue;
+            }
+            return await validateJsonWithSchema(jsonValue, schema);
+          });
+        } catch (error) {
+          if (ky.#userProvidedAbortSignal?.aborted) {
+            await ky.#throwProcessedError(ky.#userProvidedAbortSignal.reason, request);
+          }
+          throw error;
+        }
+        if (parsedResult === timedOut) {
+          await ky.#throwProcessedError(new TimeoutError(request), request);
+        }
+        return parsedResult;
+      };
+    }
+    return result;
+  }
+  request;
+  #abortController;
+  #retryCount = 0;
+  #retryLimit;
+  #options;
+  #requestInput;
+  #originalRequest;
+  #requestBodyCanBeCancelled = false;
+  #userProvidedAbortSignal;
+  #beforeRetryHookError;
+  #deadline;
+  #hookResponses = new WeakSet;
+  #responseRequests = new WeakMap;
+  #decoratedResponses = new WeakSet;
+  constructor(input, options = {}) {
+    if (typeof input !== "string" && !(input instanceof URL || isRequestInstance(input))) {
+      throw new TypeError("`input` must be a string, URL, or Request");
+    }
+    const { maxResponseSize = Number.POSITIVE_INFINITY, totalTimeout = false } = options;
+    if (Object.hasOwn(options, "prefixUrl")) {
+      throw new Error(prefixUrlRenamedErrorMessage);
+    }
+    for (const key of ["headers", "method", "prefix", "baseUrl", "referrer", "referrerPolicy"]) {
+      if (options[key] === null) {
+        throw new TypeError(`The \`${key}\` option must not be \`null\`. Use \`undefined\` to clear it.`);
+      }
+    }
+    if (options.context !== undefined && !isNonArrayObject(options.context)) {
+      throw new TypeError("The `context` option must be an object");
+    }
+    this.#options = {
+      ...options,
+      headers: mergeHeaders(input.headers, options.headers),
+      hooks: mergeHooks({}, options.hooks),
+      method: normalizeRequestMethod(options.method ?? input.method ?? "GET"),
+      referrer: options.referrer ?? input.referrer,
+      referrerPolicy: options.referrerPolicy ?? input.referrerPolicy,
+      prefix: String(options.prefix || ""),
+      retry: normalizeRetryOptions(options.retry),
+      ...withAttemptDefaults(options),
+      totalTimeout,
+      maxResponseSize,
+      context: options.context ?? {}
+    };
+    validateCallbackOptions(this.#options);
+    validateTimeoutOption(this.#options.timeout, "timeout");
+    validateTimeoutOption(totalTimeout, "totalTimeout");
+    this.#retryLimit = this.#options.retry.limit;
+    if (maxResponseSize !== Number.POSITIVE_INFINITY && (!Number.isSafeInteger(maxResponseSize) || maxResponseSize < 0)) {
+      throw new TypeError("The `maxResponseSize` option must be a non-negative safe integer or Infinity");
+    }
+    this.#requestInput = isRequestInstance(input) ? input : undefined;
+    input = resolveInput(input, this.#options.prefix, this.#options.baseUrl);
+    if (supportsAbortController && supportsAbortSignal) {
+      this.#userProvidedAbortSignal = this.#options.signal ?? this.#requestInput?.signal;
+      this.#abortController = new globalThis.AbortController;
+      this.#options.signal = this.#createManagedSignal();
+    }
+    if (supportsRequestStreams) {
+      this.#options.duplex = "half";
+    }
+    const userProvidedContentType = options.headers !== undefined && mergeHeaders({}, options.headers).has("content-type");
+    if (this.#options.json !== undefined) {
+      this.#options.body = this.#options.stringifyJson?.(this.#options.json) ?? JSON.stringify(this.#options.json);
+      if (!userProvidedContentType) {
+        this.#options.headers.set("content-type", "application/json");
+      }
+    }
+    if (isRequestInstance(input) && (supportsFormData && this.#options.body instanceof globalThis.FormData || this.#options.body instanceof URLSearchParams) && !userProvidedContentType) {
+      this.#options.headers.delete("content-type");
+    }
+    this.request = new globalThis.Request(input, this.#options);
+    this.#requestBodyCanBeCancelled = typeof globalThis.ReadableStream === "function" && this.#options.body instanceof globalThis.ReadableStream;
+    const { searchParams } = this.#options;
+    if (hasSearchParameters(searchParams)) {
+      const url = new URL(this.request.url);
+      applySearchParameters(url, searchParams);
+      if (url.href !== this.request.url) {
+        const { body: inheritedBody, cache, credentials, integrity, keepalive, mode, redirect, referrer, referrerPolicy } = this.request;
+        const canUseInheritedBody = supportsRequestStreams && !keepalive && mode !== "no-cors";
+        this.request = new globalThis.Request(url, {
+          ...this.#options,
+          cache,
+          credentials,
+          integrity,
+          keepalive,
+          mode,
+          redirect,
+          referrer,
+          referrerPolicy,
+          body: this.#options.body ?? (canUseInheritedBody ? inheritedBody : undefined)
+        });
+      }
+    }
+    this.#deadline = typeof totalTimeout === "number" ? getCurrentTime() + totalTimeout : Number.POSITIVE_INFINITY;
+  }
+  async#run() {
+    await Promise.resolve();
+    const beforeRequestResponse = await this.#runBeforeRequestHooks();
+    if (beforeRequestResponse !== undefined) {
+      this.#retryLimit = normalizeRetryOptions(this.#options.retry).limit;
+    }
+    let response = beforeRequestResponse ?? await this.#retry();
+    for (;; ) {
+      if (response === undefined) {
+        return;
+      }
+      const responseFromHook = this.#hookResponses.has(response);
+      try {
+        response = await this.#runAfterResponseHooks(response);
+      } catch (error) {
+        if (!isForceRetryError(error)) {
+          throw error;
+        }
+        response = await this.#retryFromError(error);
+        continue;
+      }
+      if (response.ok || response.type === "opaque" || !this.#shouldThrowHttpErrors(response)) {
+        break;
+      }
+      const httpError = new HTTPError(response, this.#getResponseRequest(response), this.#getNormalizedOptions());
+      httpError.data = await this.#getResponseData(response);
+      this.#throwIfAbortedByUser();
+      this.#throwIfTotalTimeoutExhausted();
+      if (responseFromHook) {
+        throw httpError;
+      }
+      response = await this.#retryFromError(httpError);
+    }
+    this.#decorateResponse(response);
+    if (this.#options.onDownloadProgress) {
+      if (!supportsResponseStreams) {
+        throw new Error("Streams are not supported in your environment. `ReadableStream` is missing.");
+      }
+      const progressResponse = streamResponse(response, this.#options.onDownloadProgress);
+      this.#setResponseRequest(progressResponse, this.#getResponseRequest(response));
+      return this.#decorateResponse(progressResponse);
+    }
+    return response;
+  }
+  #calculateDelay(retry2, error) {
+    const retryDelay = retry2.delay(this.#retryCount + 1);
+    if (!isNonNegativeNumber(retryDelay)) {
+      throw new TypeError("`retry.delay` must return a non-negative number or `Infinity`", { cause: error });
+    }
+    let jitteredDelay = retryDelay;
+    if (retry2.jitter === true) {
+      jitteredDelay = Math.random() * retryDelay;
+    } else if (typeof retry2.jitter === "function") {
+      jitteredDelay = retry2.jitter(retryDelay);
+      if (!Number.isFinite(jitteredDelay) || jitteredDelay < 0) {
+        jitteredDelay = retryDelay;
+      }
+    }
+    return Math.min(retry2.backoffLimit, jitteredDelay);
+  }
+  async#calculateRetryDelay(error) {
+    const retry2 = normalizeRetryOptions(this.#options.retry);
+    if (this.#retryCount >= Math.min(retry2.limit, this.#retryLimit)) {
+      throw error;
+    }
+    const errorObject = NonError.wrap(error);
+    if (isForceRetryError(errorObject)) {
+      return errorObject.customDelay ?? this.#calculateDelay(retry2, error);
+    }
+    if (!retry2.methods.includes(normalizeRetryMethod(this.request.method))) {
+      throw error;
+    }
+    let shouldRetryOverride = false;
+    const { shouldRetry } = retry2;
+    if (shouldRetry !== undefined) {
+      const result = await this.#raceWithTimeout(async () => shouldRetry({ error: errorObject, retryCount: this.#retryCount + 1 }));
+      this.#throwIfAbortedByUser();
+      if (result === timedOut) {
+        throw new TimeoutError(this.#sentRequest);
+      }
+      if (result === false) {
+        throw error;
+      }
+      shouldRetryOverride = result === true;
+    }
+    if (isTimeoutError(error)) {
+      if (!shouldRetryOverride && !retry2.retryOnTimeout) {
+        throw error;
+      }
+    } else if (isHTTPError(error)) {
+      if (!shouldRetryOverride && !retry2.statusCodes.includes(error.response.status)) {
+        throw error;
+      }
+      const retryTimingHeader = getRetryTimingHeader(error.response.headers);
+      if (retryTimingHeader && retry2.afterStatusCodes.includes(error.response.status)) {
+        const after = calculateRetryTimingDelay(retryTimingHeader);
+        if (after === undefined) {
+          return this.#calculateDelay(retry2, error);
+        }
+        return Math.min(retry2.maxRetryAfter, after);
+      }
+      if (!shouldRetryOverride && error.response.status === 413) {
+        throw error;
+      }
+    } else if (!shouldRetryOverride && !isNetworkError(error)) {
+      throw error;
+    }
+    return this.#calculateDelay(retry2, error);
+  }
+  #decorateResponse(response) {
+    if (!this.#options.parseJson || this.#decoratedResponses.has(response)) {
+      return response;
+    }
+    this.#decoratedResponses.add(response);
+    const request = this.#getResponseRequest(response);
+    response.json = async () => this.#parseJson(await response.text(), request, response);
+    const nativeClone = response.clone.bind(response);
+    response.clone = () => this.#decorateResponse(this.#setResponseRequest(nativeClone(), request));
+    return response;
+  }
+  async#throwProcessedError(error, request = this.#sentRequest) {
+    if (!isError(error)) {
+      throw error;
+    }
+    if (this.#beforeRetryHookError === error) {
+      throw error;
+    }
+    let processedError = error;
+    for (const hook of this.#options.hooks.beforeError) {
+      const hookResult = await hook({
+        request,
+        options: this.#getNormalizedOptions(),
+        error: processedError,
+        retryCount: this.#retryCount
+      });
+      if (isError(hookResult)) {
+        processedError = hookResult;
+      }
+    }
+    throw processedError;
+  }
+  async#getResponseData(response) {
+    const request = this.#getResponseRequest(response);
+    const throwIfTotalTimeoutReached = ({ fromTotalTimeout }) => {
+      if (fromTotalTimeout) {
+        throw new TimeoutError(request);
+      }
+      this.#throwIfTotalTimeoutExhausted(request);
+    };
+    const readTimeout = this.#getErrorDataTimeout(request);
+    const text = await readResponseText(response, readTimeout.milliseconds, this.#userProvidedAbortSignal);
+    if (text === timedOut) {
+      throwIfTotalTimeoutReached(readTimeout);
+      return;
+    }
+    if (!text) {
+      return;
+    }
+    if (!isJsonContentType(response.headers.get("content-type") ?? "")) {
+      return text;
+    }
+    const parseTimeout = this.#getErrorDataTimeout(request);
+    const data = await raceWithTimeout(Promise.resolve().then(() => this.#parseJson(text, request, response)), parseTimeout.milliseconds, this.#userProvidedAbortSignal).catch(() => {
+      this.#throwIfAbortedByUser();
+      return;
+    });
+    if (data === timedOut) {
+      throwIfTotalTimeoutReached(parseTimeout);
+      return;
+    }
+    return data;
+  }
+  #getErrorDataTimeout(request) {
+    const errorDataTimeout = this.#options.timeout === false ? 1e4 : this.#options.timeout;
+    const remainingTotal = this.#getRemainingTotalTimeout();
+    if (remainingTotal === 0) {
+      throw new TimeoutError(request);
+    }
+    return {
+      milliseconds: Math.min(errorDataTimeout, remainingTotal),
+      fromTotalTimeout: remainingTotal <= errorDataTimeout
+    };
+  }
+  #getEffectiveTimeout() {
+    const remainingTotal = this.#getRemainingTotalTimeout();
+    if (remainingTotal === 0) {
+      throw new TimeoutError(this.#sentRequest);
+    }
+    const effectiveTimeout = Math.min(this.#options.timeout === false ? Number.POSITIVE_INFINITY : this.#options.timeout, remainingTotal);
+    return effectiveTimeout === Number.POSITIVE_INFINITY ? undefined : effectiveTimeout;
+  }
+  async#raceBodyRead(createBodyPromise, response) {
+    const failedRequest = this.#getResponseRequest(response);
+    let timeoutMilliseconds;
+    try {
+      timeoutMilliseconds = this.#getEffectiveTimeout();
+    } catch (error) {
+      await this.#throwProcessedError(error, failedRequest);
+    }
+    let result;
+    try {
+      result = await this.#raceWithTimeout(createBodyPromise, timeoutMilliseconds);
+    } catch (error) {
+      if (this.#userProvidedAbortSignal?.aborted) {
+        await this.#throwProcessedError(this.#userProvidedAbortSignal.reason, failedRequest);
+      }
+      if (this.#getRemainingTotalTimeout() !== 0) {
+        const bodyError = isRawNetworkError(error) ? new NetworkError(failedRequest, { cause: error }) : error;
+        await this.#throwProcessedError(bodyError, failedRequest);
+      }
+      result = timedOut;
+    }
+    if (this.#userProvidedAbortSignal?.aborted) {
+      await this.#throwProcessedError(this.#userProvidedAbortSignal.reason, failedRequest);
+    }
+    if (result === timedOut || this.#getRemainingTotalTimeout() === 0) {
+      this.#abortController?.abort();
+      await this.#throwProcessedError(new TimeoutError(failedRequest), failedRequest);
+    }
+    return result;
+  }
+  async#raceWithTimeout(operation, milliseconds = this.#getRemainingTotalTimeout()) {
+    const abortSignal = this.#userProvidedAbortSignal;
+    abortSignal?.throwIfAborted();
+    if (this.#getRemainingTotalTimeout() === 0) {
+      this.#abortController?.abort();
+      return timedOut;
+    }
+    let operationPromise;
+    try {
+      operationPromise = operation();
+      const result = await raceWithTimeout(operationPromise, milliseconds, abortSignal);
+      if (result === timedOut || this.#getRemainingTotalTimeout() === 0) {
+        this.#abortController?.abort();
+        if (result === timedOut) {
+          releaseWhenSettled(operationPromise);
+        } else {
+          cancelReturnedBody(result);
+        }
+        return timedOut;
+      }
+      return result;
+    } catch (error) {
+      if (abortSignal?.aborted) {
+        if (operationPromise) {
+          releaseWhenSettled(operationPromise);
+        }
+        abortSignal.throwIfAborted();
+      }
+      if (this.#getRemainingTotalTimeout() === 0) {
+        this.#abortController?.abort();
+        return timedOut;
+      }
+      throw error;
+    }
+  }
+  #parseJson(text, request, response) {
+    const { parseJson } = this.#options;
+    return parseJson ? parseJson(text, { request, response }) : JSON.parse(text);
+  }
+  #createManagedSignal() {
+    return this.#userProvidedAbortSignal ? AbortSignal.any([this.#userProvidedAbortSignal, this.#abortController.signal]) : this.#abortController.signal;
+  }
+  #shouldThrowHttpErrors(response) {
+    const { throwHttpErrors } = this.#options;
+    try {
+      const shouldThrow = typeof throwHttpErrors === "function" ? throwHttpErrors(response.status) : throwHttpErrors;
+      this.#throwIfAbortedByUser();
+      this.#throwIfTotalTimeoutExhausted(this.#getResponseRequest(response));
+      return shouldThrow;
+    } catch (error) {
+      cancelBody(response);
+      throw error;
+    }
+  }
+  get #sentRequest() {
+    return this.#originalRequest ?? this.request;
+  }
+  #throwIfTotalTimeoutExhausted(request = this.#sentRequest) {
+    if (this.#getRemainingTotalTimeout() === 0) {
+      throw new TimeoutError(request);
+    }
+  }
+  async#runBeforeRequestHooks() {
+    for (const hook of this.#options.hooks.beforeRequest) {
+      const result = await this.#raceWithTimeout(async () => hook({
+        request: this.request,
+        options: this.#getNormalizedOptions(),
+        retryCount: 0
+      }));
+      if (result === timedOut) {
+        throw new TimeoutError(this.#sentRequest);
+      }
+      if (isRequest(result)) {
+        this.#assignRequest(this.#withManagedSignal(result));
+      } else if (isResponse(result)) {
+        this.#hookResponses.add(result);
+        return result;
+      }
+    }
+    return;
+  }
+  async#runAfterResponseHooks(response) {
+    const responseRequest = this.#getResponseRequest(response);
+    response = this.#limitResponseSize(response);
+    for (const hook of this.#options.hooks.afterResponse) {
+      const hookResponse = this.#setResponseRequest(response.clone(), responseRequest);
+      this.#decorateResponse(hookResponse);
+      let modifiedResponse;
+      try {
+        modifiedResponse = await this.#raceWithTimeout(async () => hook({
+          request: this.request,
+          options: this.#getNormalizedOptions(),
+          response: hookResponse,
+          retryCount: this.#retryCount
+        }));
+        if (modifiedResponse === timedOut) {
+          throw new TimeoutError(this.#sentRequest);
+        }
+        if (isRetryMarker(modifiedResponse)) {
+          throw new ForceRetryError(modifiedResponse.options);
+        }
+      } catch (error) {
+        cancelBody(hookResponse);
+        cancelBody(response);
+        throw error;
+      }
+      const nextResponse = isResponse(modifiedResponse) ? this.#setResponseRequest(modifiedResponse, responseRequest) : response;
+      cancelBody(hookResponse, nextResponse);
+      cancelBody(response, nextResponse);
+      if (nextResponse !== response) {
+        response = this.#limitResponseSize(nextResponse);
+      }
+    }
+    return response;
+  }
+  async#retry() {
+    try {
+      return await this.#fetch();
+    } catch (error) {
+      return this.#retryFromError(error);
+    }
+  }
+  async#retryFromError(error) {
+    this.#throwIfAbortedByUser();
+    const retryDelay = Math.min(await this.#calculateRetryDelay(error), maxSafeTimeout);
+    const delayOptions = { signal: this.#userProvidedAbortSignal };
+    const remainingTimeout = this.#getRemainingTotalTimeout();
+    if (remainingTimeout === 0) {
+      throw new TimeoutError(this.#sentRequest);
+    }
+    if (retryDelay >= remainingTimeout) {
+      await delay(remainingTimeout, delayOptions);
+      throw new TimeoutError(this.#sentRequest);
+    }
+    await delay(retryDelay, delayOptions);
+    this.#throwIfTotalTimeoutExhausted();
+    if (this.#abortController?.signal.aborted) {
+      this.#abortController = new globalThis.AbortController;
+      this.#options.signal = this.#createManagedSignal();
+      this.#assignRequest(this.#withManagedSignal(this.request), this.#requestBodyCanBeCancelled);
+    }
+    if (isForceRetryError(error) && error.customRequest) {
+      this.#assignRequest(this.#withManagedSignal(error.customRequest));
+    }
+    for (const hook of this.#options.hooks.beforeRetry) {
+      let hookResult;
+      try {
+        hookResult = await this.#raceWithTimeout(async () => hook({
+          request: this.request,
+          options: this.#getNormalizedOptions(),
+          error: NonError.wrap(error),
+          retryCount: this.#retryCount + 1
+        }));
+      } catch (hookError) {
+        this.#throwIfAbortedByUser();
+        if (isError(hookError) && hookError !== error) {
+          this.#beforeRetryHookError = hookError;
+        }
+        throw hookError;
+      }
+      if (hookResult === timedOut) {
+        throw new TimeoutError(this.#sentRequest);
+      }
+      if (isRequest(hookResult)) {
+        this.#assignRequest(this.#withManagedSignal(hookResult));
+        break;
+      }
+      if (isResponse(hookResult)) {
+        this.#hookResponses.add(hookResult);
+        this.#retryCount++;
+        return hookResult;
+      }
+      if (hookResult === stop) {
+        return;
+      }
+      if (isNonArrayObject(hookResult)) {
+        this.#applyBeforeRetryOptions(hookResult.options);
+      }
+    }
+    this.#throwIfTotalTimeoutExhausted();
+    this.#retryCount++;
+    return this.#retry();
+  }
+  async#fetch() {
+    cancelBody(this.#originalRequest, this.request);
+    const nonRequestOptions = findUnknownOptions(this.#options);
+    this.#retryLimit = normalizeRetryOptions(this.#options.retry).limit;
+    const retryRequest = this.#retryLimit > 0 ? this.#withManagedSignal(this.request.clone()) : undefined;
+    const request = this.#wrapRequestWithUploadProgress(this.request);
+    try {
+      const effectiveTimeout = this.#getEffectiveTimeout();
+      this.#originalRequest = request;
+      if (retryRequest) {
+        this.request = retryRequest;
+        this.#requestBodyCanBeCancelled = true;
+      }
+      const { fetch: fetch2 } = this.#options;
+      const response = effectiveTimeout === undefined ? await fetch2(request, nonRequestOptions) : await timeout(request, nonRequestOptions, this.#abortController, {
+        timeout: effectiveTimeout,
+        fetch: fetch2
+      });
+      if (!isResponse(response)) {
+        throw new TypeError("The `fetch` option must resolve with a `Response`");
+      }
+      if (this.#getRemainingTotalTimeout() === 0) {
+        this.#abortController?.abort();
+        cancelBody(response);
+        throw new TimeoutError(request);
+      }
+      return this.#setResponseRequest(response, request);
+    } catch (error) {
+      cancelBody(retryRequest, this.request);
+      cancelBody(request, this.request);
+      this.#throwIfAbortedByUser();
+      if (this.#getRemainingTotalTimeout() === 0) {
+        this.#abortController?.abort();
+        throw new TimeoutError(this.#sentRequest);
+      }
+      if (isRawNetworkError(error)) {
+        throw new NetworkError(request, { cause: error });
+      }
+      throw error;
+    }
+  }
+  #throwIfAbortedByUser() {
+    this.#userProvidedAbortSignal?.throwIfAborted();
+  }
+  #getRemainingTotalTimeout() {
+    return Math.max(0, this.#deadline - getCurrentTime());
+  }
+  #applyBeforeRetryOptions(options) {
+    if (!isNonArrayObject(options)) {
+      throw new TypeError("The `options` returned from a `beforeRetry` hook must be an object");
+    }
+    for (const key of Object.keys(options)) {
+      if (!beforeRetryOptionKeys.includes(key)) {
+        throw new TypeError(`The \`${key}\` option cannot be changed from a \`beforeRetry\` hook`);
+      }
+    }
+    const mergedOptions = { ...this.#options, ...options };
+    const updatedOptions = { ...mergedOptions, ...withAttemptDefaults(mergedOptions) };
+    validateCallbackOptions(updatedOptions);
+    validateTimeoutOption(updatedOptions.timeout, "timeout");
+    Object.assign(this.#options, updatedOptions);
+  }
+  #getNormalizedOptions() {
+    const { hooks, json, parseJson, stringifyJson, searchParams, timeout: timeout2, totalTimeout, maxResponseSize, throwHttpErrors, fetch: fetch2, ...normalizedOptions } = this.#options;
+    return Object.freeze(normalizedOptions);
+  }
+  #assignRequest(request, requestBodyCanBeCancelled = false) {
+    if (this.#requestBodyCanBeCancelled) {
+      cancelBody(this.request, request);
+    }
+    this.request = request;
+    this.#requestBodyCanBeCancelled = requestBodyCanBeCancelled;
+  }
+  #withManagedSignal(request) {
+    if (!this.#options.signal || !isRequestInstance(request)) {
+      return request;
+    }
+    return new globalThis.Request(request, {
+      signal: this.#options.signal,
+      referrer: request.referrer,
+      referrerPolicy: request.referrerPolicy
+    });
+  }
+  #getResponseRequest(response) {
+    return this.#responseRequests.get(response) ?? this.#sentRequest;
+  }
+  #setResponseRequest(response, request) {
+    this.#responseRequests.set(response, request);
+    return response;
+  }
+  #limitResponseSize(response) {
+    const request = this.#getResponseRequest(response);
+    return this.#setResponseRequest(limitResponseSize(response, request, this.#options.maxResponseSize), request);
+  }
+  #wrapRequestWithUploadProgress(request) {
+    if (!this.#options.onUploadProgress || !supportsRequestStreams || !request.body) {
+      return request;
+    }
+    return streamRequest(request, this.#options.onUploadProgress, this.#options.body);
+  }
+}
+// node_modules/ky/distribution/index.js
+/*! MIT License © Sindre Sorhus */
+var createRequest = (input, getOptions) => {
+  try {
+    return Ky.create(input, getOptions());
+  } catch (error) {
+    const result = Promise.reject(error);
+    for (const type of getSupportedResponseTypes()) {
+      result[type] = async () => result;
+    }
+    return result;
+  }
+};
+var createInstance = (defaults) => {
+  const ky = (input, options) => createRequest(input, () => validateAndMerge(defaults, options));
+  for (const method of requestMethods) {
+    ky[method] = (input, options) => createRequest(input, () => validateAndMerge(defaults, options, { method }));
+  }
+  ky.create = (newDefaults) => createInstance(validateAndMerge(newDefaults));
+  ky.extend = (newDefaults) => {
+    if (typeof newDefaults === "function") {
+      newDefaults = newDefaults(validateAndMerge(cloneDeep(defaults)));
+    }
+    return createInstance(validateAndMerge(defaults, newDefaults));
+  };
+  ky.stop = stop;
+  ky.retry = retry;
+  return ky;
+};
+var ky = createInstance();
+var distribution_default = ky;
+
+// src/providers/realtor-queries.ts
+var REALTOR_GRAPHQL_URL = "https://www.realtor.com/frontdoor/graphql";
+var DEFAULT_HEADERS = {
+  "Content-Type": "application/json",
+  Accept: "*/*",
+  "Accept-Language": "en-US,en;q=0.9",
+  "Cache-Control": "no-cache",
+  Origin: "https://www.realtor.com",
+  Pragma: "no-cache",
+  Referer: "https://www.realtor.com/",
+  "rdc-client-name": "RDC_WEB_SRP_FS_PAGE",
+  "rdc-client-version": "3.0.2515",
+  "sec-ch-ua": '"Google Chrome";v="135", "Not-A.Brand";v="8", "Chromium";v="135"',
+  "sec-ch-ua-mobile": "?0",
+  "sec-ch-ua-platform": '"macOS"',
+  "sec-fetch-dest": "empty",
+  "sec-fetch-mode": "cors",
+  "sec-fetch-site": "same-site",
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36",
+  "x-is-bot": "false"
+};
+function minifyQuery(query) {
+  return query.replace(/\s+/g, " ").trim();
+}
+var SEARCH_SUGGESTIONS_QUERY = `
+query Search_suggestions($searchInput: SearchSuggestionsInput!) {
+  search_suggestions(search_input: $searchInput) {
+    geo_results {
+      text
+      geo {
+        _id
+        mpr_id
+        area_type
+        city
+        state_code
+        postal_code
+        centroid {
+          lat
+          lon
+        }
+      }
+    }
+  }
+}
+`;
+var SHARED_HOME_FIELDS = `
+  property_id
+  href
+  status
+  flags {
+    is_pending
+    is_contingent
+  }
+  list_price
+  description {
+    sqft
+    beds
+    baths_full
+    baths_half
+    lot_sqft
+    year_built
+    garage
+    text
+  }
+  hoa {
+    fee
+  }
+  tags
+  location {
+    address {
+      line
+      street_number
+      street_direction
+      street_name
+      street_suffix
+      unit
+      city
+      state_code
+      postal_code
+      coordinate {
+        lat
+        lon
+      }
+    }
+    county {
+      name
+    }
+    neighborhoods {
+      name
+    }
+  }
+  primary_photo(https: true) {
+    href
+  }
+  source {
+    listing_id
+  }
+`;
+function buildHomeSearchQuery(statuses) {
+  const statusList = statuses.join(", ");
+  return `
+query GetHomeSearch($search_location: SearchLocation, $offset: Int) {
+  home_search(
+    query: {
+      search_location: $search_location
+      status: [${statusList}]
+    }
+    bucket: { sort: "fractal_v1.1.3_fr" }
+    limit: 200
+    offset: $offset
+  ) {
+    count
+    total
+    results {
+      ${SHARED_HOME_FIELDS}
+      current_estimates {
+        estimate
+      }
+    }
+  }
+}
+`;
+}
+var HOME_SEARCH_QUERY = buildHomeSearchQuery([
+  "for_sale",
+  "off_market",
+  "sold"
+]);
+var HOME_DETAILS_QUERY = `
+query GetHomeDetails($property_id: ID!) {
+  home(property_id: $property_id) {
+    ${SHARED_HOME_FIELDS}
+    estimates {
+      currentValues: current_values {
+        estimate
+      }
+    }
+  }
+}
+`;
+
+// src/providers/realtor-client.ts
+var DEFAULT_TIMEOUT_MS = 20000;
+var DEFAULT_RETRY_LIMIT = 3;
+var DEFAULT_BACKOFF_LIMIT_MS = 30000;
+var REALTOR_PAGE_SIZE = 200;
+var RETRY_STATUS_CODES = [429, 500, 502, 503, 504];
+var NUMERIC_ID_RE = /^\d+$/;
+var REALTOR_M_URL_RE = /^https?:\/\/(?:[^/]+\.)?realtor\.com\/.*?(?:_|\/)M(\d+(?:-\d+)*)(?:[/?#]|$)/i;
+function resolveListingStatus(rawStatus, isPending, isContingent) {
+  if (isPending || isContingent) {
+    return "pending";
+  }
+  const normalized = typeof rawStatus === "string" ? rawStatus.trim().toLowerCase() : "";
+  if (normalized === "for_sale" || normalized === "for sale")
+    return "for_sale";
+  if (normalized === "pending" || normalized === "contingent")
+    return "pending";
+  if (normalized === "sold")
+    return "sold";
+  return "off_market";
+}
+function resolveInspectTarget(idOrUrl) {
+  const cleaned = idOrUrl.trim().replace(/^homeharvest:/, "").trim();
+  if (NUMERIC_ID_RE.test(cleaned)) {
+    return { kind: "direct_id", propertyId: cleaned };
+  }
+  const urlMatch = REALTOR_M_URL_RE.exec(cleaned);
+  if (urlMatch?.[1]) {
+    return { kind: "direct_id", propertyId: urlMatch[1].replace(/-/g, "") };
+  }
+  return { kind: "search", query: cleaned };
+}
+function pageTakeCount(fetched, limit, pageLen) {
+  const remaining = Math.max(0, limit - fetched);
+  return Math.max(0, Math.min(remaining, pageLen));
+}
+function shouldFetchNextPage(fetched, total, limit, pageSize, lastPageLen) {
+  return fetched < limit && fetched < total && pageSize > 0 && lastPageLen > 0;
+}
+function extractMprId(geo) {
+  if (typeof geo.mpr_id === "string" && geo.mpr_id.trim() !== "") {
+    return geo.mpr_id.trim();
+  }
+  if (typeof geo.mpr_id === "number" && Number.isFinite(geo.mpr_id)) {
+    return String(geo.mpr_id);
+  }
+  if (typeof geo._id === "string" && geo._id.startsWith("addr:")) {
+    const stripped = geo._id.slice("addr:".length).trim();
+    return stripped !== "" ? stripped : null;
+  }
+  return null;
+}
+
+class RealtorClient {
+  http;
+  constructor(options = {}) {
+    const backoffLimit = options.backoffLimit ?? DEFAULT_BACKOFF_LIMIT_MS;
+    this.http = distribution_default.create({
+      timeout: options.timeout ?? DEFAULT_TIMEOUT_MS,
+      retry: {
+        limit: options.retryLimit ?? DEFAULT_RETRY_LIMIT,
+        methods: ["post"],
+        statusCodes: [...RETRY_STATUS_CODES],
+        retryOnTimeout: true,
+        jitter: true,
+        backoffLimit,
+        maxRetryAfter: backoffLimit,
+        ...options.delay ? { delay: options.delay } : {}
+      },
+      headers: DEFAULT_HEADERS,
+      ...options.fetch ? { fetch: options.fetch } : {}
+    });
+  }
+  async postGraphQL(operationName, query, variables, dataFields) {
+    let payload;
+    try {
+      payload = await this.http.post(REALTOR_GRAPHQL_URL, {
+        json: {
+          operationName,
+          query: minifyQuery(query),
+          variables
+        }
+      }).json();
+    } catch (err) {
+      if (err instanceof AppError) {
+        throw err;
+      }
+      if (isHTTPError(err)) {
+        throw new AppError("UPSTREAM_ERROR", `Realtor.com ${operationName} returned HTTP ${err.response.status}`);
+      }
+      if (isTimeoutError(err)) {
+        throw new AppError("UPSTREAM_ERROR", `Realtor.com ${operationName} timed out: ${err.message}`);
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      throw new AppError("UPSTREAM_ERROR", `Realtor.com ${operationName} request failed: ${message}`);
+    }
+    if (!payload || typeof payload !== "object") {
+      throw new AppError("UPSTREAM_ERROR", `Realtor.com ${operationName} returned an invalid response`);
+    }
+    let resolved = undefined;
+    if (payload.data && typeof payload.data === "object") {
+      for (const field of dataFields) {
+        const candidate = payload.data[field];
+        if (candidate !== undefined && candidate !== null) {
+          resolved = candidate;
+          break;
+        }
+      }
+    }
+    if (resolved === undefined || resolved === null) {
+      if (Array.isArray(payload.errors) && payload.errors.length > 0) {
+        const msgs = payload.errors.map((e) => typeof e?.message === "string" ? e.message : JSON.stringify(e)).filter(Boolean);
+        throw new AppError("UPSTREAM_ERROR", `Realtor.com ${operationName} GraphQL error: ${msgs.join("; ") || "Unknown error"}`);
+      }
+      return null;
+    }
+    return resolved;
+  }
+  async searchSuggestions(term) {
+    const data = await this.postGraphQL("Search_suggestions", SEARCH_SUGGESTIONS_QUERY, { searchInput: { search_term: term } }, ["search_suggestions"]);
+    const first = data?.geo_results?.[0];
+    if (!first) {
+      return null;
+    }
+    const geo = first.geo ?? {};
+    const text = typeof first.text === "string" && first.text.trim() !== "" ? first.text.trim() : term;
+    const areaType = typeof geo.area_type === "string" ? geo.area_type : null;
+    const mprId = extractMprId(geo);
+    const centroid = geo.centroid && typeof geo.centroid.lat === "number" && Number.isFinite(geo.centroid.lat) && typeof geo.centroid.lon === "number" && Number.isFinite(geo.centroid.lon) ? { lat: geo.centroid.lat, lng: geo.centroid.lon } : null;
+    return { text, areaType, mprId, centroid };
+  }
+  async homeSearch(params) {
+    if (params.limit <= 0) {
+      return [];
+    }
+    const statuses = params.includeOffMarket ? ["for_sale", "off_market", "sold"] : ["for_sale"];
+    const query = buildHomeSearchQuery(statuses);
+    const results = [];
+    let offset = 0;
+    while (true) {
+      let page;
+      try {
+        page = await this.postGraphQL("GetHomeSearch", query, {
+          search_location: { location: params.locationText },
+          offset
+        }, ["home_search", "homeSearch"]);
+      } catch (err) {
+        if (results.length > 0) {
+          break;
+        }
+        throw err;
+      }
+      if (!page || !Array.isArray(page.results)) {
+        break;
+      }
+      const pageResults = page.results;
+      const take = pageTakeCount(results.length, params.limit, pageResults.length);
+      for (let i = 0;i < take; i++) {
+        results.push(pageResults[i]);
+      }
+      const total = typeof page.total === "number" && Number.isFinite(page.total) ? page.total : results.length;
+      if (!shouldFetchNextPage(results.length, total, params.limit, REALTOR_PAGE_SIZE, pageResults.length)) {
+        break;
+      }
+      offset += pageResults.length;
+    }
+    return results;
+  }
+  async getHomeDetails(propertyId) {
+    return this.postGraphQL("GetHomeDetails", HOME_DETAILS_QUERY, { property_id: propertyId }, ["home"]);
+  }
+}
+
 // src/providers/homeharvest.ts
-import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+var REALTOR_BASE_URL = "https://www.realtor.com";
+var PHOTO_THUMB_SUFFIX = "s.jpg";
+var PHOTO_UPSCALE_SUFFIX = "od-w480_h360_x2.webp?w=1080&q=75";
+function asRecord(val) {
+  return val !== null && typeof val === "object" && !Array.isArray(val) ? val : null;
+}
 function asNum(val) {
   if (typeof val === "number" && Number.isFinite(val)) {
     return val;
@@ -2240,35 +4498,109 @@ function asNum(val) {
 function asStr(val) {
   return typeof val === "string" && val.trim() !== "" ? val.trim() : null;
 }
-function normalizeStatus(raw) {
-  const s = typeof raw === "string" ? raw.toLowerCase() : "";
-  if (s.includes("for_sale") || s === "for sale")
-    return "for_sale";
-  if (s.includes("pending") || s.includes("contingent"))
-    return "pending";
-  if (s.includes("sold"))
-    return "sold";
-  return "off_market";
+function asId(val) {
+  if (typeof val === "number" && Number.isFinite(val)) {
+    return String(val);
+  }
+  return asStr(val);
 }
-function computeBaths(raw) {
-  const full = asNum(raw.full_baths);
-  const half = asNum(raw.half_baths);
+function upscalePhotoUrl(rawPhoto) {
+  const photoRec = asRecord(rawPhoto);
+  const href = photoRec ? asStr(photoRec.href) : asStr(rawPhoto);
+  if (!href) {
+    return null;
+  }
+  if (href.endsWith(PHOTO_THUMB_SUFFIX)) {
+    return `${href.slice(0, -PHOTO_THUMB_SUFFIX.length)}${PHOTO_UPSCALE_SUFFIX}`;
+  }
+  return href;
+}
+function normalizePropertyUrl(rawHref) {
+  const href = asStr(rawHref);
+  if (!href) {
+    return null;
+  }
+  if (/^https?:\/\//i.test(href)) {
+    return href;
+  }
+  if (href.startsWith("/")) {
+    return `${REALTOR_BASE_URL}${href}`;
+  }
+  return `${REALTOR_BASE_URL}/realestateandhomes-detail/${href}`;
+}
+function formatAddress(location) {
+  const addr = asRecord(location?.address);
+  if (!addr) {
+    return "Unknown address";
+  }
+  const streetLine = asStr(addr.line) ?? ([
+    asStr(addr.street_number),
+    asStr(addr.street_direction),
+    asStr(addr.street_name),
+    asStr(addr.street_suffix),
+    asStr(addr.unit)
+  ].filter(Boolean).join(" ") || null);
+  const stateZip = [asStr(addr.state_code), asStr(addr.postal_code)].filter(Boolean).join(" ") || null;
+  return [streetLine, asStr(addr.city), stateZip].filter(Boolean).join(", ") || "Unknown address";
+}
+function computeBaths(desc) {
+  if (!desc) {
+    return null;
+  }
+  const full = asNum(desc.baths_full);
+  const half = asNum(desc.baths_half);
   if (full !== null || half !== null) {
     return (full ?? 0) + (half ?? 0) * 0.5;
   }
-  return asNum(raw.baths);
+  return asNum(desc.baths);
 }
-function normalizeSummary(raw) {
-  const status = normalizeStatus(raw.status);
+function extractAvm(raw) {
+  if (Array.isArray(raw.current_estimates) && raw.current_estimates.length > 0) {
+    const est = asNum(asRecord(raw.current_estimates[0])?.estimate);
+    if (est !== null) {
+      return est;
+    }
+  }
+  const estimates = asRecord(raw.estimates);
+  if (estimates) {
+    const values = Array.isArray(estimates.currentValues) ? estimates.currentValues : Array.isArray(estimates.current_values) ? estimates.current_values : null;
+    if (values && values.length > 0) {
+      const est = asNum(asRecord(values[0])?.estimate);
+      if (est !== null) {
+        return est;
+      }
+    }
+  }
+  return null;
+}
+function extractNeighborhoods(location) {
+  const raw = location?.neighborhoods;
+  if (typeof raw === "string") {
+    return asStr(raw);
+  }
+  if (!Array.isArray(raw)) {
+    return null;
+  }
+  const names = raw.map((item) => typeof item === "string" ? asStr(item) : asStr(asRecord(item)?.name)).filter((name) => name !== null);
+  return names.length > 0 ? names.join(", ") : null;
+}
+function normalizeHomeSummary(raw) {
+  const flags = asRecord(raw.flags);
+  const status = resolveListingStatus(raw.status, Boolean(flags?.is_pending), Boolean(flags?.is_contingent));
   const listPrice = asNum(raw.list_price);
-  const avm = asNum(raw.estimated_value);
+  const avm = extractAvm(raw);
   const resolved = resolveEffectivePrice({ status, listPrice, avm });
-  const rawId = asStr(raw.property_id) ?? asStr(raw.mls_id) ?? "unknown";
+  const source = asRecord(raw.source);
+  const rawId = asId(raw.property_id) ?? asId(source?.listing_id) ?? "unknown";
+  const desc = asRecord(raw.description);
+  const location = asRecord(raw.location);
+  const addr = asRecord(location?.address);
+  const coord = asRecord(addr?.coordinate);
   return {
     id: rawId.startsWith("homeharvest:") ? rawId : `homeharvest:${rawId}`,
-    url: asStr(raw.property_url),
-    primaryPhoto: asStr(raw.primary_photo),
-    address: asStr(raw.formatted_address) ?? ([asStr(raw.street), asStr(raw.city), asStr(raw.state), asStr(raw.zip_code)].filter(Boolean).join(", ") || "Unknown address"),
+    url: normalizePropertyUrl(raw.href),
+    primaryPhoto: upscalePhotoUrl(raw.primary_photo),
+    address: formatAddress(location),
     status,
     price: {
       effective: resolved?.value ?? null,
@@ -2276,22 +4608,27 @@ function normalizeSummary(raw) {
       listPrice,
       avm
     },
-    sqft: asNum(raw.sqft),
-    beds: asNum(raw.beds),
-    baths: computeBaths(raw),
-    yearBuilt: asNum(raw.year_built),
-    lotSqft: asNum(raw.lot_sqft),
+    sqft: asNum(desc?.sqft),
+    beds: asNum(desc?.beds),
+    baths: computeBaths(desc),
+    yearBuilt: asNum(desc?.year_built),
+    lotSqft: asNum(desc?.lot_sqft),
     distanceMiles: null,
-    lat: asNum(raw.latitude),
-    lng: asNum(raw.longitude)
+    lat: asNum(coord?.lat),
+    lng: asNum(coord?.lon)
   };
 }
-function normalizeDetails(raw) {
-  const summary = normalizeSummary(raw);
+function normalizeHomeDetails(raw) {
+  const summary = normalizeHomeSummary(raw);
+  const desc = asRecord(raw.description);
+  const hoa = asRecord(raw.hoa);
+  const location = asRecord(raw.location);
+  const addr = asRecord(location?.address);
+  const county = asRecord(location?.county);
   const tags = Array.isArray(raw.tags) ? raw.tags.filter((t) => typeof t === "string") : [];
-  const description = asStr(raw.text);
+  const description = asStr(desc?.text);
   const hasPool = tags.some((t) => t.toLowerCase().includes("pool")) || (description ? /\bpool\b/i.test(description) : false) ? true : null;
-  const garage = asNum(raw.parking_garage);
+  const garage = asNum(desc?.garage);
   const parking = garage !== null && garage > 0 ? `${garage}-car garage` : null;
   return {
     ...summary,
@@ -2300,87 +4637,69 @@ function normalizeDetails(raw) {
       hasPool,
       parking,
       lotSqft: summary.lotSqft,
-      hoaFee: asNum(raw.hoa_fee),
+      hoaFee: asNum(hoa?.fee),
       tags
     },
     locationDetails: {
-      neighborhoods: asStr(raw.neighborhoods),
-      county: asStr(raw.county),
-      zipCode: asStr(raw.zip_code)
+      neighborhoods: extractNeighborhoods(location),
+      county: asStr(county?.name),
+      zipCode: asStr(addr?.postal_code)
     }
   };
 }
-async function defaultRunHelper(args) {
-  const scriptPath = fileURLToPath(new URL("./homeharvest.py", import.meta.url));
-  const venvPython = fileURLToPath(new URL("../../.venv/bin/python3", import.meta.url));
-  const pythonBin = process.env.HOME_SCOUT_PYTHON ?? (existsSync(venvPython) ? venvPython : "python3");
-  return new Promise((resolve, reject) => {
-    const proc = spawn(pythonBin, [scriptPath, ...args], {
-      stdio: ["ignore", "pipe", "pipe"]
-    });
-    const stdoutChunks = [];
-    const stderrChunks = [];
-    proc.stdout.on("data", (chunk) => stdoutChunks.push(chunk));
-    proc.stderr.on("data", (chunk) => stderrChunks.push(chunk));
-    proc.on("error", (err) => reject(err));
-    proc.on("close", (code) => {
-      resolve({
-        exitCode: code ?? 1,
-        stdout: Buffer.concat(stdoutChunks).toString("utf8"),
-        stderr: Buffer.concat(stderrChunks).toString("utf8")
-      });
-    });
-  });
-}
 
 class HomeHarvestProvider {
-  runHelper;
+  client;
   constructor(deps = {}) {
-    this.runHelper = deps.runHelper ?? defaultRunHelper;
-  }
-  async invoke(args) {
-    const res = await this.runHelper(args);
-    if (res.exitCode !== 0) {
-      let parsed = {};
-      try {
-        parsed = JSON.parse(res.stderr);
-      } catch {}
-      if (res.exitCode === 3 || parsed.error === "PROVIDER_UNAVAILABLE") {
-        throw new AppError("PROVIDER_UNAVAILABLE", parsed.message ?? "homeharvest Python package is not installed. Install with: pip install homeharvest");
-      }
-      throw new AppError("UPSTREAM_ERROR", parsed.message ?? (res.stderr.trim() || `Helper exited with code ${res.exitCode}`));
-    }
-    const payload = JSON.parse(res.stdout);
-    return payload.records ?? [];
+    this.client = deps.client ?? new RealtorClient(deps.fetch ? { fetch: deps.fetch } : {});
   }
   async scout(query) {
-    const listingTypes = query.includeOffMarket ? "for_sale,off_market,sold,pending" : "for_sale";
-    const records = await this.invoke([
-      "--mode",
-      "scout",
-      "--location",
-      query.location,
-      "--listing-types",
-      listingTypes,
-      "--limit",
-      String(query.limit)
-    ]);
-    return records.map(normalizeSummary);
+    if (query.limit <= 0) {
+      return [];
+    }
+    const suggestion = await this.client.searchSuggestions(query.location);
+    if (!suggestion) {
+      return [];
+    }
+    if (suggestion.areaType === "address" && suggestion.mprId) {
+      const home = await this.client.getHomeDetails(suggestion.mprId);
+      return home ? [normalizeHomeSummary(home)] : [];
+    }
+    const homes = await this.client.homeSearch({
+      locationText: suggestion.text,
+      includeOffMarket: query.includeOffMarket,
+      limit: query.limit
+    });
+    return homes.map(normalizeHomeSummary);
   }
   async inspect(idOrUrl) {
-    const cleanTarget = idOrUrl.replace(/^homeharvest:/, "");
-    const records = await this.invoke([
-      "--mode",
-      "inspect",
-      "--location",
-      cleanTarget,
-      "--limit",
-      "1"
-    ]);
-    if (records.length === 0) {
+    const target = resolveInspectTarget(idOrUrl);
+    if (target.kind === "direct_id") {
+      const home = await this.client.getHomeDetails(target.propertyId);
+      return home ? normalizeHomeDetails(home) : null;
+    }
+    if (!target.query) {
       return null;
     }
-    return normalizeDetails(records[0]);
+    const suggestion = await this.client.searchSuggestions(target.query);
+    if (!suggestion) {
+      return null;
+    }
+    if (suggestion.areaType === "address" && suggestion.mprId) {
+      const home = await this.client.getHomeDetails(suggestion.mprId);
+      if (home) {
+        return normalizeHomeDetails(home);
+      }
+    }
+    const homes = await this.client.homeSearch({
+      locationText: suggestion.text,
+      includeOffMarket: true,
+      limit: 1
+    });
+    if (homes.length === 0) {
+      return null;
+    }
+    return normalizeHomeDetails(homes[0]);
   }
 }
 

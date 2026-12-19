@@ -4,8 +4,6 @@ export const MAX_ZIP_BYTES = 50_000_000;
 
 export const REQUIRED_SCRIPT_ASSETS = [
   "scripts/home-scout.mjs",
-  "scripts/homeharvest.py",
-  "scripts/requirements.txt",
 ] as const;
 
 export interface BundleLimits {

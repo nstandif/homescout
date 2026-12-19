@@ -1,6 +1,7 @@
 import Base
 import ./laws/scouting.bend as S
 import ./laws/bundler.bend as B
+import ./laws/realtor.bend as R
 import ./LAWS.bend as Laws
 
 def refute_empty(A: Type, x: Empty) -> A:
@@ -290,7 +291,7 @@ def Laws.duplicate_path_rejected(has_abs, has_traversal, has_hidden):
 def Laws.clean_paths_pass():
   {==}
 
-def Laws.required_assets_iff_all_present(has_cli, has_helper, has_requirements):
+def Laws.required_assets_iff_cli_present(has_cli):
   {==}
 
 def Laws.valid_bundle_iff_all_pass(
@@ -307,8 +308,290 @@ def Laws.valid_bundle_iff_all_pass(
   has_traversal,
   has_hidden,
   has_duplicate,
-  has_cli,
-  has_helper,
-  has_requirements
+  has_cli
 ):
+  {==}
+
+def bool_and_false_right(a: Bool) -> {a && False{} == False{} : Bool}:
+  match a:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
+
+def min_le_left(+a: Nat, b: Nat) -> {Nat.is_le(Nat.min(a, b), a) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      min_le_left(ap, bp)
+
+def add_min_le_right(fetched: Nat, limit: Nat, page_len: Nat, e: {Nat.is_le(fetched, limit) == True{} : Bool}) -> {Nat.is_le(Nat.add(fetched, Nat.min(Nat.sub(limit, fetched), page_len)), limit) == True{} : Bool}:
+  match fetched limit:
+    case 0n 0n:
+      {==}
+    case 0n 1n+lp:
+      min_le_left(1n+lp, page_len)
+    case 1n+fp 0n:
+      refute_empty({Nat.is_le(Nat.add(1n+fp, Nat.min(0n, page_len)), 0n) == True{} : Bool}, absurd_false_eq_true(e))
+    case 1n+fp 1n+lp:
+      add_min_le_right(fp, lp, page_len, e)
+
+def min_le_right(a: Nat, +b: Nat) -> {Nat.is_le(Nat.min(a, b), b) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      min_le_right(ap, bp)
+
+def sub_add_left(+a: Nat, b: Nat) -> {Nat.sub(Nat.add(a, b), a) == b : Nat}:
+  match a:
+    case 0n:
+      match b:
+        case 0n:
+          {==}
+        case 1n+bp:
+          {==}
+    case 1n+ap:
+      sub_add_left(ap, b)
+
+def congr_succ(-x: Nat, -y: Nat, e: {x == y : Nat}) -> {1n+x == 1n+y : Nat}:
+  %e : {1n+x == 1n+_ : Nat}
+  {==}
+
+def min_add_self_right(+a: Nat, b: Nat) -> {Nat.min(Nat.add(a, b), a) == a : Nat}:
+  match a:
+    case 0n:
+      match b:
+        case 0n:
+          {==}
+        case 1n+bp:
+          {==}
+    case 1n+ap:
+      congr_succ(Nat.min(Nat.add(ap, b), ap), ap, min_add_self_right(ap, b))
+
+def min_self_add_right(+a: Nat, b: Nat) -> {Nat.min(a, Nat.add(a, b)) == a : Nat}:
+  match a:
+    case 0n:
+      match b:
+        case 0n:
+          {==}
+        case 1n+bp:
+          {==}
+    case 1n+ap:
+      congr_succ(Nat.min(ap, Nat.add(ap, b)), ap, min_self_add_right(ap, b))
+
+def lt_add_self_false(a: Nat, extra: Nat) -> {Nat.is_lt(Nat.add(a, extra), a) == False{} : Bool}:
+  match a:
+    case 0n:
+      match extra:
+        case 0n:
+          {==}
+        case 1n+e:
+          {==}
+    case 1n+ap:
+      lt_add_self_false(ap, extra)
+
+def lt_self_add_succ_true(a: Nat, slack: Nat) -> {Nat.is_lt(a, Nat.add(1n+a, slack)) == True{} : Bool}:
+  match a:
+    case 0n:
+      {==}
+    case 1n+ap:
+      lt_self_add_succ_true(ap, slack)
+
+def sym_nat(x: Nat, y: Nat, eq: {x == y : Nat}) -> {y == x : Nat}:
+  %eq : {_ == x : Nat}
+  {==}
+
+def sym_bool(-x: Bool, -y: Bool, eq: {x == y : Bool}) -> {y == x : Bool}:
+  %eq : {_ == x : Bool}
+  {==}
+
+def subst_min_left(
+  x: Nat,
+  y: Nat,
+  eq: {x == y : Nat},
+  +b: Nat,
+  h: {Nat.min(y, b) == b : Nat}
+) -> {Nat.min(x, b) == b : Nat}:
+  %sym_nat(x, y, eq) : {Nat.min(_, b) == b : Nat}
+  h
+
+def subst_min_left_eq(
+  x: Nat,
+  y: Nat,
+  eq: {x == y : Nat},
+  b: Nat,
+  h: {Nat.min(y, b) == y : Nat}
+) -> {Nat.min(x, b) == y : Nat}:
+  %sym_nat(x, y, eq) : {Nat.min(_, b) == y : Nat}
+  h
+
+def subst_bool_eq_false(
+  x: Bool,
+  y: Bool,
+  eq: {x == y : Bool},
+  h: {y == False{} : Bool}
+) -> {x == False{} : Bool}:
+  %sym_bool(x, y, eq) : {_ == False{} : Bool}
+  h
+
+def Laws.pending_flag_overrides_status(raw, is_contingent):
+  {==}
+
+def Laws.contingent_flag_overrides_status(raw, is_pending):
+  match is_pending:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
+
+def Laws.unflagged_preserves_status(raw):
+  {==}
+
+def Laws.direct_id_dispatches_to_home_details(is_realtor_m_url):
+  {==}
+
+def Laws.realtor_url_dispatches_to_home_details(is_numeric_id):
+  match is_numeric_id:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
+
+def Laws.other_input_dispatches_to_search():
+  {==}
+
+def Laws.page_take_respects_limit(fetched, limit, page_len, e):
+  add_min_le_right(fetched, limit, page_len, e)
+
+def Laws.some_page_take_within_limit():
+  (20n, (100n, {==}))
+
+def Laws.page_take_respects_page_len(fetched, limit, page_len):
+  min_le_right(Nat.sub(limit, fetched), page_len)
+
+def min_sub_zero_add_self_right(+a: Nat, b: Nat) -> {Nat.min(Nat.sub(Nat.add(a, b), 0n), a) == a : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      min_add_self_right(1n+ap, 0n)
+    case 1n+ap 1n+bp:
+      min_add_self_right(1n+ap, 1n+bp)
+
+def min_sub_zero_self_add_right(+a: Nat, b: Nat) -> {Nat.min(Nat.sub(a, 0n), Nat.add(a, b)) == a : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      min_self_add_right(1n+ap, 0n)
+    case 1n+ap 1n+bp:
+      min_self_add_right(1n+ap, 1n+bp)
+
+def Laws.page_take_exact_when_page_fits(fetched, page_len, slack):
+  match fetched:
+    case 0n:
+      min_sub_zero_add_self_right(page_len, slack)
+    case 1n+fp:
+      Laws.page_take_exact_when_page_fits(fp, page_len, slack)
+
+def Laws.page_take_fills_remaining_when_page_exceeds(fetched, remaining, extra):
+  match fetched:
+    case 0n:
+      min_sub_zero_self_add_right(remaining, extra)
+    case 1n+fp:
+      Laws.page_take_fills_remaining_when_page_exceeds(fp, remaining, extra)
+
+def Laws.stop_paging_at_or_past_limit(limit, extra, total, page_size, last_page_len):
+  eq_lt = lt_add_self_false(limit, extra)
+  %sym_bool(Nat.is_lt(Nat.add(limit, extra), limit), False{}, eq_lt) : {(_ && Nat.is_lt(Nat.add(limit, extra), total) && R.nat_is_pos(page_size) && R.nat_is_pos(last_page_len)) == False{} : Bool}
+  {==}
+
+def and_false_2(a: Bool, c: Bool, d: Bool) -> {(a && False{} && c && d) == False{} : Bool}:
+  match a:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
+
+def and_false_3(a: Bool, b: Bool, d: Bool) -> {(a && b && False{} && d) == False{} : Bool}:
+  match a b:
+    case False{} _:
+      {==}
+    case True{} False{}:
+      {==}
+    case True{} True{}:
+      {==}
+
+def Laws.stop_paging_at_or_past_total(total, extra, limit, page_size, last_page_len):
+  match total:
+    case 0n:
+      match extra:
+        case 0n:
+          and_false_2(Nat.is_lt(0n, limit), R.nat_is_pos(page_size), R.nat_is_pos(last_page_len))
+        case 1n+ep:
+          and_false_2(Nat.is_lt(1n+ep, limit), R.nat_is_pos(page_size), R.nat_is_pos(last_page_len))
+    case 1n+tp:
+      match limit:
+        case 0n:
+          {==}
+        case 1n+lp:
+          Laws.stop_paging_at_or_past_total(tp, extra, lp, page_size, last_page_len)
+
+def Laws.stop_paging_on_empty_page(fetched, total, limit, page_size):
+  match fetched total limit:
+    case 0n 0n 0n:
+      {==}
+    case 0n 0n 1n+lp:
+      {==}
+    case 0n 1n+tp 0n:
+      {==}
+    case 0n 1n+tp 1n+lp:
+      bool_and_false_right(R.nat_is_pos(page_size))
+    case 1n+fp 0n 0n:
+      {==}
+    case 1n+fp 0n 1n+lp:
+      and_false_2(Nat.is_lt(fp, lp), R.nat_is_pos(page_size), False{})
+    case 1n+fp 1n+tp 0n:
+      {==}
+    case 1n+fp 1n+tp 1n+lp:
+      Laws.stop_paging_on_empty_page(fp, tp, lp, page_size)
+
+def Laws.stop_paging_on_zero_page_size(fetched, total, limit, last_page_len):
+  match fetched total limit:
+    case 0n 0n 0n:
+      {==}
+    case 0n 0n 1n+lp:
+      {==}
+    case 0n 1n+tp 0n:
+      {==}
+    case 0n 1n+tp 1n+lp:
+      {==}
+    case 1n+fp 0n 0n:
+      {==}
+    case 1n+fp 0n 1n+lp:
+      and_false_2(Nat.is_lt(fp, lp), False{}, R.nat_is_pos(last_page_len))
+    case 1n+fp 1n+tp 0n:
+      {==}
+    case 1n+fp 1n+tp 1n+lp:
+      Laws.stop_paging_on_zero_page_size(fp, tp, lp, last_page_len)
+
+def Laws.continue_paging_when_more_needed(fetched, total_slack, limit_slack, ps, lpl):
+  eq_limit = lt_self_add_succ_true(fetched, limit_slack)
+  eq_total = lt_self_add_succ_true(fetched, total_slack)
+  %sym_bool(Nat.is_lt(fetched, Nat.add(1n+fetched, limit_slack)), True{}, eq_limit) : {(_ && Nat.is_lt(fetched, Nat.add(1n+fetched, total_slack)) && True{} && True{}) == True{} : Bool}
+  %sym_bool(Nat.is_lt(fetched, Nat.add(1n+fetched, total_slack)), True{}, eq_total) : {(True{} && _ && True{} && True{}) == True{} : Bool}
   {==}

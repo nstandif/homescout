@@ -18,8 +18,6 @@ function validEntries(overrides?: Partial<Record<string, string>>): BundleEntry[
   const base: Record<string, string> = {
     "SKILL.md": "---\nname: home-scout-cli\ndescription: Use when scouting US homes.\n---\n# Body\n",
     "scripts/home-scout.mjs": "export {};\n",
-    "scripts/homeharvest.py": "print('ok')\n",
-    "scripts/requirements.txt": "homeharvest\n",
     ...overrides,
   };
   return Object.entries(base).map(([path, content]) => ({
@@ -103,7 +101,7 @@ describe("validateBundle", () => {
   });
 
   it("rejects missing required assets, empty zip, and limit overflows", () => {
-    const missing = validEntries().filter((e) => e.path !== "scripts/requirements.txt");
+    const missing = validEntries().filter((e) => e.path !== "scripts/home-scout.mjs");
     expect(validateBundle(missing, 100).violations.some((v) => v.code === "MISSING_ASSET")).toBe(true);
     expect(validateBundle(validEntries(), 0).violations.some((v) => v.code === "ZIP_SIZE")).toBe(true);
     expect(

@@ -15,11 +15,7 @@ declare module "*/dist/bundler-model.mjs" {
       hasHidden: boolean,
       hasDuplicate: boolean
     ): boolean;
-    has_required_assets(
-      hasCli: boolean,
-      hasHelper: boolean,
-      hasRequirements: boolean
-    ): boolean;
+    has_required_assets(hasCli: boolean): boolean;
     is_valid_bundle(
       fileCount: number,
       maxFiles: number,
@@ -34,9 +30,7 @@ declare module "*/dist/bundler-model.mjs" {
       hasTraversal: boolean,
       hasHidden: boolean,
       hasDuplicate: boolean,
-      hasCli: boolean,
-      hasHelper: boolean,
-      hasRequirements: boolean
+      hasCli: boolean
     ): boolean;
   };
   export default model;

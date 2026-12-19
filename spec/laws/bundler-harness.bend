@@ -19,8 +19,8 @@ def passes_manifest(manifest_count: Nat, has_name: Bool, has_description: Bool) 
 def passes_path_safety(has_abs: Bool, has_traversal: Bool, has_hidden: Bool, has_duplicate: Bool) -> Bool:
   B.passes_path_safety(has_abs, has_traversal, has_hidden, has_duplicate)
 
-def has_required_assets(has_cli: Bool, has_helper: Bool, has_requirements: Bool) -> Bool:
-  B.has_required_assets(has_cli, has_helper, has_requirements)
+def has_required_assets(has_cli: Bool) -> Bool:
+  B.has_required_assets(has_cli)
 
 def is_valid_bundle(
   file_count: Nat,
@@ -36,9 +36,7 @@ def is_valid_bundle(
   has_traversal: Bool,
   has_hidden: Bool,
   has_duplicate: Bool,
-  has_cli: Bool,
-  has_helper: Bool,
-  has_requirements: Bool
+  has_cli: Bool
 ) -> Bool:
   B.is_valid_bundle(
     file_count,
@@ -54,9 +52,7 @@ def is_valid_bundle(
     has_traversal,
     has_hidden,
     has_duplicate,
-    has_cli,
-    has_helper,
-    has_requirements
+    has_cli
   )
 
 def main() -> IO(Unit):

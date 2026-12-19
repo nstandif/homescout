@@ -25,8 +25,6 @@ export interface ValidBundleInput {
   hasHidden: boolean;
   hasDuplicate: boolean;
   hasCli: boolean;
-  hasHelper: boolean;
-  hasRequirements: boolean;
 }
 
 export interface PathAnalysis {
@@ -157,12 +155,8 @@ export function passesPathSafety(
   return !hasAbs && !hasTraversal && !hasHidden && !hasDuplicate;
 }
 
-export function hasRequiredAssets(
-  hasCli: boolean,
-  hasHelper: boolean,
-  hasRequirements: boolean
-): boolean {
-  return hasCli && hasHelper && hasRequirements;
+export function hasRequiredAssets(hasCli: boolean): boolean {
+  return hasCli;
 }
 
 export function isValidBundle(input: ValidBundleInput): boolean {
@@ -177,7 +171,7 @@ export function isValidBundle(input: ValidBundleInput): boolean {
       input.hasHidden,
       input.hasDuplicate
     ) &&
-    hasRequiredAssets(input.hasCli, input.hasHelper, input.hasRequirements)
+    hasRequiredAssets(input.hasCli)
   );
 }
 
@@ -335,28 +329,12 @@ function validateEntriesInternal(
 
   const pathSet = new Set(pathAnalysis.normalizedPaths);
   const hasCli = pathSet.has("scripts/home-scout.mjs");
-  const hasHelper = pathSet.has("scripts/homeharvest.py");
-  const hasRequirements = pathSet.has("scripts/requirements.txt");
 
   if (!hasCli) {
     violations.push({
       code: "MISSING_ASSET",
       path: "scripts/home-scout.mjs",
       message: `Missing required asset "scripts/home-scout.mjs".`,
-    });
-  }
-  if (!hasHelper) {
-    violations.push({
-      code: "MISSING_ASSET",
-      path: "scripts/homeharvest.py",
-      message: `Missing required asset "scripts/homeharvest.py".`,
-    });
-  }
-  if (!hasRequirements) {
-    violations.push({
-      code: "MISSING_ASSET",
-      path: "scripts/requirements.txt",
-      message: `Missing required asset "scripts/requirements.txt".`,
     });
   }
 
@@ -375,8 +353,6 @@ function validateEntriesInternal(
     hasHidden: pathAnalysis.hasHidden,
     hasDuplicate: pathAnalysis.hasDuplicate,
     hasCli,
-    hasHelper,
-    hasRequirements,
   });
 
   return {
