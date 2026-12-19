@@ -39,7 +39,7 @@ export function createBundlerProgram(deps: BundlerCliDeps = {}): Command {
   program
     .name("bundle-skills")
     .description("Package Agent Skills with Node-compatible home-scout runtime")
-    .version("0.1.0")
+    .version("0.2.0")
     .option("--skills-dir <dir>", "Root directory containing skill folders", "skills")
     .option("--skill <name>", "Package only the named skill directory")
     .option("--out-dir <dir>", "Output directory for unpacked skills and zips", "dist/skills")

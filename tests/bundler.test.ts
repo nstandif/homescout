@@ -423,7 +423,7 @@ describe("bundler CLI", () => {
         throwOnError: true,
       }).parseAsync(["node", "bundle", "--version"]);
       expect(verErr).toEqual([]);
-      expect(verOut.join("\n")).toContain("0.1.0");
+      expect(verOut.join("\n")).toContain("0.2.0");
       expect(process.exitCode).toBe(0);
     } finally {
       process.exitCode = prevExitCode ?? 0;

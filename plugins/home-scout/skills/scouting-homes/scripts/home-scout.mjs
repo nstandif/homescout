@@ -4787,7 +4787,7 @@ function createProgram(deps = {}) {
   const stderr = deps.stderr ?? ((s) => process.stderr.write(s));
   const isTTY = deps.isTTY ?? Boolean(process.stdout.isTTY);
   const program2 = new Command;
-  program2.name("home-scout").description("Scout US homes (including off-market) for ChatGPT").version("0.1.0");
+  program2.name("home-scout").description("Scout US homes (including off-market) for ChatGPT").version("0.2.0");
   program2.command("scout").description("Search and filter US homes by price, sqft, and distance to work").option("--location <query>", "City/state, ZIP, or address to search").option("--work <address-or-latlng>", "Work address or lat,lng for distance").option("--max-distance <miles>", "Max straight-line miles from --work", parseOptionalNumber).option("--min-price <usd>", "Minimum effective price (USD)", parseOptionalInt).option("--max-price <usd>", "Maximum effective price (USD)", parseOptionalInt).option("--min-sqft <sqft>", "Minimum living area (sqft)", parseOptionalInt).option("--max-sqft <sqft>", "Maximum living area (sqft)", parseOptionalInt).option("--include-off-market", "Include off-market and sold homes", true).option("--no-include-off-market", "Only include homes currently for sale").option("--limit <n>", "Maximum number of homes to return", parseOptionalInt, 20).option("--json", "Output JSON", false).action(async (opts) => {
     const useJson = opts.json || !isTTY;
     try {
