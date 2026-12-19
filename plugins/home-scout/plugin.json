@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "home-scout",
+  "version": "0.1.0",
+  "description": "Scout US homes (including off-market) by price, square footage, and straight-line distance to work."
+}
