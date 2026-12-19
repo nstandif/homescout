@@ -1,50 +1,45 @@
 # `home-scout`
 
-A CLI and single-file **Agent Skill** bundle (`scouting-homes`) for scouting US homes — including off-market properties — by price, square footage, and straight-line distance to work.
+A CLI and portable **Agent Plugin** (`home-scout`) for scouting US homes — including off-market properties — by price, square footage, and straight-line distance to work.
 
-## What's in the bundle
+## Installing via ChatGPT Plugin Marketplace
 
-The packaged skill archive lives at [`dist/skills/scouting-homes.zip`](dist/skills/scouting-homes.zip) (single root `SKILL.md`, deterministic build):
+This repo includes a plugin marketplace manifest at [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json) pointing to the self-contained plugin at [`plugins/home-scout/`](plugins/home-scout/).
 
-- `SKILL.md` — scouting workflow, mandatory `inspect` gate, and output contract
-- `references/home-scout-cli.md` — CLI invocation, semantics, and error recovery
-- `references/output-schemas.md` — `scout`, `inspect`, and error JSON schemas
-- `scripts/home-scout.mjs` — standalone Node.js-compatible ESM bundle
-- `scripts/homeharvest.py` — thin Python wrapper around `homeharvest`
-- `scripts/requirements.txt` — Python dependency (`homeharvest`)
+1. In ChatGPT, open **Add plugin marketplace**.
+2. Enter `https://github.com/nstandif/homescout` (leave the path blank).
+3. Install **Home Scout**.
 
-## Using the skill zip
+### Runtime prerequisites
 
-1. Download or locate `dist/skills/scouting-homes.zip`.
-2. Upload the `.zip` to ChatGPT (or unzip it into your agent's skills directory).
-3. Ensure the runtime environment has:
-   - **Node.js** (to run `scripts/home-scout.mjs`)
-   - **Python 3** with `homeharvest` installed:
-     ```bash
-     pip install -r scripts/requirements.txt
-     ```
-     (You can point to a virtualenv interpreter via `HOME_SCOUT_PYTHON`.)
-   - **Outbound network access** for Nominatim geocoding and HomeHarvest.
+Wherever the plugin executes its scripts, ensure:
+- **Node.js** (to run `scripts/home-scout.mjs`)
+- **Python 3** with `homeharvest` installed:
+  ```bash
+  pip install -r plugins/home-scout/skills/scouting-homes/scripts/requirements.txt
+  ```
+  (You can point to a virtualenv interpreter via `HOME_SCOUT_PYTHON`.)
+- **Outbound network access** for Nominatim geocoding and HomeHarvest.
 
 ### Smoke check
 
-After unzipping `scouting-homes.zip`:
-
 ```bash
-node scripts/home-scout.mjs --help
-node scripts/home-scout.mjs scout --location "Bellevue, WA" --max-price 1200000 --min-sqft 1800 --limit 5 --json
+node plugins/home-scout/skills/scouting-homes/scripts/home-scout.mjs --help
+node plugins/home-scout/skills/scouting-homes/scripts/home-scout.mjs scout --location "Bellevue, WA" --max-price 1200000 --min-sqft 1800 --limit 5 --json
 ```
 
 ## Building from source
 
-Requires [Bun](https://bun.sh/) (and optionally [mise](https://mise.jdx.dev/) for formal proof/model tasks):
+Requires [Bun](https://bun.sh/) and optionally [mise](https://mise.jdx.dev/):
 
 ```bash
 bun install
-bun run bundle   # builds dist/skills/scouting-homes.zip and dist/skills/scouting-homes/
+mise run bundle   # builds dist/skills/scouting-homes{,.zip} and syncs plugins/home-scout/skills/scouting-homes/
 ```
 
-Other scripts:
+The generated `dist/skills/scouting-homes.zip` is gitignored; use it if you need a standalone zip upload (e.g., manual Skill upload or plugin directory submission).
+
+Other commands:
 
 ```bash
 bun run dev -- --help   # run CLI directly with Bun
