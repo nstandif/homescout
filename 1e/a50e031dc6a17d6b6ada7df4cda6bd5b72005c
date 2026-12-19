@@ -1,0 +1,28 @@
+.agents/plugins/marketplace.json
+  h_f9d0f65b9b38ac 1-20
+plugins/home-scout/plugin.json
+  h_f9d0f65b9b38ac 1-6
+plugins/home-scout/skills/scouting-homes/SKILL.md
+  h_f9d0f65b9b38ac 1-37
+plugins/home-scout/skills/scouting-homes/references/home-scout-cli.md
+  h_f9d0f65b9b38ac 1-30
+plugins/home-scout/skills/scouting-homes/references/output-schemas.md
+  h_f9d0f65b9b38ac 1-86
+plugins/home-scout/skills/scouting-homes/scripts/home-scout.mjs
+  h_f9d0f65b9b38ac 1-2548
+plugins/home-scout/skills/scouting-homes/scripts/homeharvest.py
+  h_f9d0f65b9b38ac 1-88
+plugins/home-scout/skills/scouting-homes/scripts/requirements.txt
+  h_f9d0f65b9b38ac 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1ea50e031dc6a17d6b6ada7df4cda6bd5b72005c",
+  "prompts": {},
+  "humans": {
+    "h_f9d0f65b9b38ac": {
+      "author": "Nathan Standiford <nbstandiford@gmail.com>"
+    }
+  }
+}
