@@ -1,8 +1,3 @@
----
-name: home-scout-cli
-description: Use when invoking the home-scout CLI (scout or inspect), interpreting its JSON output or filtering behavior, or recovering from INVALID_ARGS, GEOCODE_FAILED, PROVIDER_UNAVAILABLE, UPSTREAM_ERROR, or NOT_FOUND errors.
----
-
 # `home-scout` CLI
 
 ## Invocation
@@ -32,4 +27,4 @@ Run `node scripts/home-scout.mjs <cmd>` (in a bundled skill dir), `home-scout <c
 
 ## Schemas
 
-See [references/output-schemas.md](references/output-schemas.md).
+See [output-schemas.md](output-schemas.md).

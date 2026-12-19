@@ -5,7 +5,7 @@ description: Use when scouting, searching, finding, or evaluating US homes (incl
 
 # Scouting Homes
 
-**REQUIRED SUB-SKILL:** Use home-scout-cli
+**CLI reference:** See [references/home-scout-cli.md](references/home-scout-cli.md) and [references/output-schemas.md](references/output-schemas.md) for invocation, semantics, error recovery, and JSON schemas.
 
 ## Core Workflow
 
