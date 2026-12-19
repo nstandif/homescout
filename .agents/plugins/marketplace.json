@@ -1,0 +1,20 @@
+{
+  "name": "home-scout-marketplace",
+  "interface": {
+    "displayName": "Home Scout"
+  },
+  "plugins": [
+    {
+      "name": "home-scout",
+      "source": {
+        "source": "local",
+        "path": "./plugins/home-scout"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
