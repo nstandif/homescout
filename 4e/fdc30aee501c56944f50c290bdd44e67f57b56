@@ -1,0 +1,16 @@
+NOTES.md
+  h_f9d0f65b9b38ac 8,10,12,65,79,81
+README.md
+  h_f9d0f65b9b38ac 13-14,17-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4efdc30aee501c56944f50c290bdd44e67f57b56",
+  "prompts": {},
+  "humans": {
+    "h_f9d0f65b9b38ac": {
+      "author": "Nathan Standiford <nbstandiford@gmail.com>"
+    }
+  }
+}
