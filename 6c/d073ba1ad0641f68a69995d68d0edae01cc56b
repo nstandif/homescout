@@ -1,0 +1,14 @@
+NOTES.md
+  h_f9d0f65b9b38ac 1-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6cd073ba1ad0641f68a69995d68d0edae01cc56b",
+  "prompts": {},
+  "humans": {
+    "h_f9d0f65b9b38ac": {
+      "author": "Nathan Standiford <nbstandiford@gmail.com>"
+    }
+  }
+}
