@@ -2180,49 +2180,6 @@ function sortAndLimitHomes(homes, limit) {
   return sorted.slice(0, limit);
 }
 
-// src/formatters/output.ts
-function formatPrice(home) {
-  if (home.price.effective === null)
-    return "N/A";
-  const tag = home.price.source === "list_price" ? "list" : "est";
-  return `$${home.price.effective.toLocaleString("en-US")} (${tag})`;
-}
-function formatScoutOutput(result, json) {
-  if (json) {
-    return JSON.stringify(result, null, 2);
-  }
-  if (result.homes.length === 0) {
-    return "No matching homes found.";
-  }
-  const lines = result.homes.map((h) => {
-    const dist = h.distanceMiles !== null ? ` | ${h.distanceMiles.toFixed(1)} mi` : "";
-    const sqft = h.sqft !== null ? `${h.sqft} sqft` : "? sqft";
-    return `- [${h.status}] ${h.address} | ${formatPrice(h)} | ${sqft}${dist} | ${h.id}`;
-  });
-  return `Found ${result.count} home(s):
-${lines.join(`
-`)}`;
-}
-function formatInspectOutput(details, json) {
-  if (json) {
-    return JSON.stringify(details, null, 2);
-  }
-  const dist = details.distanceMiles !== null ? `Distance to work: ${details.distanceMiles.toFixed(1)} mi
-` : "";
-  const tags = details.features.tags.length > 0 ? `Tags: ${details.features.tags.join(", ")}
-` : "";
-  return [
-    `${details.address} (${details.status})`,
-    `Price: ${formatPrice(details)} | Sqft: ${details.sqft ?? "?"} | Beds/Baths: ${details.beds ?? "?"}/${details.baths ?? "?"}`,
-    details.primaryPhoto ? `Photo: ${details.primaryPhoto}` : "",
-    dist.trimEnd(),
-    tags.trimEnd(),
-    details.description ? `
-${details.description}` : ""
-  ].filter(Boolean).join(`
-`);
-}
-
 // node_modules/ky/distribution/errors/KyError.js
 class KyError extends Error {
   name = "KyError";
@@ -4744,6 +4701,136 @@ async function parseOrGeocodeLocation(input, fetchImpl = fetch) {
   };
 }
 
+// src/core/scout.ts
+function checkScoutArgs(hasLocation, hasWork, hasMaxDistance) {
+  if (!hasLocation && !hasWork) {
+    return "invalid_args";
+  }
+  if (hasMaxDistance && !hasWork) {
+    return "invalid_args";
+  }
+  return "valid";
+}
+function checkInspectArgs(hasIdOrUrl) {
+  return hasIdOrUrl ? "valid" : "invalid_args";
+}
+function computeFetchLimit(limit) {
+  return Math.max(limit * 5, 100);
+}
+function withDistance(home, workLocation) {
+  if (!workLocation || home.lat === null || home.lng === null) {
+    return home;
+  }
+  const miles = Number(haversineMiles({ lat: home.lat, lng: home.lng }, workLocation).toFixed(2));
+  return { ...home, distanceMiles: miles };
+}
+async function executeScout(input, deps = {}) {
+  const provider = deps.provider ?? new HomeHarvestProvider;
+  const geocode = deps.geocode ?? ((q) => parseOrGeocodeLocation(q));
+  const location = input.location && input.location.length > 0 ? input.location : undefined;
+  const work = input.work && input.work.length > 0 ? input.work : undefined;
+  const hasMaxDistance = input.maxDistanceMiles !== undefined;
+  const includeOffMarket = input.includeOffMarket ?? true;
+  const limit = input.limit ?? 20;
+  if (checkScoutArgs(Boolean(location), Boolean(work), hasMaxDistance) === "invalid_args") {
+    if (!location && !work) {
+      throw new AppError("INVALID_ARGS", "Provide at least --location or --work.", 2);
+    }
+    throw new AppError("INVALID_ARGS", "--max-distance requires --work.", 2);
+  }
+  const workLocation = work ? await geocode(work) : null;
+  const searchLocation = location ?? work;
+  const fetchLimit = computeFetchLimit(limit);
+  const rawHomes = await provider.scout({
+    location: searchLocation,
+    includeOffMarket,
+    limit: fetchLimit
+  });
+  const criteria = {
+    ...input.minPrice !== undefined ? { minPrice: input.minPrice } : {},
+    ...input.maxPrice !== undefined ? { maxPrice: input.maxPrice } : {},
+    ...input.minSqft !== undefined ? { minSqft: input.minSqft } : {},
+    ...input.maxSqft !== undefined ? { maxSqft: input.maxSqft } : {},
+    ...input.maxDistanceMiles !== undefined ? { maxDistanceMiles: input.maxDistanceMiles } : {}
+  };
+  const enriched = rawHomes.map((h) => withDistance(h, workLocation));
+  const filtered = enriched.filter((h) => matchesCriteria(h, criteria));
+  const homes = sortAndLimitHomes(filtered, limit);
+  return {
+    query: {
+      location: searchLocation,
+      includeOffMarket,
+      minPrice: input.minPrice,
+      maxPrice: input.maxPrice,
+      minSqft: input.minSqft,
+      maxSqft: input.maxSqft,
+      maxDistanceMiles: input.maxDistanceMiles,
+      limit
+    },
+    workLocation,
+    count: homes.length,
+    homes
+  };
+}
+async function executeInspect(input, deps = {}) {
+  const provider = deps.provider ?? new HomeHarvestProvider;
+  const geocode = deps.geocode ?? ((q) => parseOrGeocodeLocation(q));
+  const idOrUrl = input.idOrUrl && input.idOrUrl.length > 0 ? input.idOrUrl : undefined;
+  if (checkInspectArgs(Boolean(idOrUrl)) === "invalid_args") {
+    throw new AppError("INVALID_ARGS", "idOrUrl is required.", 2);
+  }
+  const work = input.work && input.work.length > 0 ? input.work : undefined;
+  const workLocation = work ? await geocode(work) : null;
+  const details = await provider.inspect(idOrUrl);
+  if (!details) {
+    throw new AppError("NOT_FOUND", `No property found for "${idOrUrl}"`, 1);
+  }
+  return withDistance(details, workLocation);
+}
+
+// src/formatters/output.ts
+function formatPrice(home) {
+  if (home.price.effective === null)
+    return "N/A";
+  const tag = home.price.source === "list_price" ? "list" : "est";
+  return `$${home.price.effective.toLocaleString("en-US")} (${tag})`;
+}
+function formatScoutOutput(result, json) {
+  if (json) {
+    return JSON.stringify(result, null, 2);
+  }
+  if (result.homes.length === 0) {
+    return "No matching homes found.";
+  }
+  const lines = result.homes.map((h) => {
+    const dist = h.distanceMiles !== null ? ` | ${h.distanceMiles.toFixed(1)} mi` : "";
+    const sqft = h.sqft !== null ? `${h.sqft} sqft` : "? sqft";
+    return `- [${h.status}] ${h.address} | ${formatPrice(h)} | ${sqft}${dist} | ${h.id}`;
+  });
+  return `Found ${result.count} home(s):
+${lines.join(`
+`)}`;
+}
+function formatInspectOutput(details, json) {
+  if (json) {
+    return JSON.stringify(details, null, 2);
+  }
+  const dist = details.distanceMiles !== null ? `Distance to work: ${details.distanceMiles.toFixed(1)} mi
+` : "";
+  const tags = details.features.tags.length > 0 ? `Tags: ${details.features.tags.join(", ")}
+` : "";
+  return [
+    `${details.address} (${details.status})`,
+    `Price: ${formatPrice(details)} | Sqft: ${details.sqft ?? "?"} | Beds/Baths: ${details.beds ?? "?"}/${details.baths ?? "?"}`,
+    details.primaryPhoto ? `Photo: ${details.primaryPhoto}` : "",
+    dist.trimEnd(),
+    tags.trimEnd(),
+    details.description ? `
+${details.description}` : ""
+  ].filter(Boolean).join(`
+`);
+}
+
 // src/cli.ts
 function parseOptionalInt(val) {
   const n = Number(val);
@@ -4759,13 +4846,6 @@ function parseOptionalNumber(val) {
   }
   return n;
 }
-function withDistance(home, workLocation) {
-  if (!workLocation || home.lat === null || home.lng === null) {
-    return home;
-  }
-  const miles = Number(haversineMiles({ lat: home.lat, lng: home.lng }, workLocation).toFixed(2));
-  return { ...home, distanceMiles: miles };
-}
 function emitError(err, useJson, stderr) {
   if (err instanceof AppError) {
     stderr(useJson ? JSON.stringify({ error: err.code, message: err.message }) + `
@@ -4780,56 +4860,27 @@ function emitError(err, useJson, stderr) {
   return 1;
 }
 function createProgram(deps = {}) {
-  const provider = deps.provider ?? new HomeHarvestProvider;
-  const geocode = deps.geocode ?? ((q) => parseOrGeocodeLocation(q));
   const stdout = deps.stdout ?? ((s) => process.stdout.write(s + `
 `));
   const stderr = deps.stderr ?? ((s) => process.stderr.write(s));
   const isTTY = deps.isTTY ?? Boolean(process.stdout.isTTY);
   const program2 = new Command;
-  program2.name("home-scout").description("Scout US homes (including off-market) for ChatGPT").version("0.2.1");
+  program2.name("home-scout").description("Scout US homes (including off-market) for ChatGPT").version("0.3.0");
   program2.command("scout").description("Search and filter US homes by price, sqft, and distance to work").option("--location <query>", "City/state, ZIP, or address to search").option("--work <address-or-latlng>", "Work address or lat,lng for distance").option("--max-distance <miles>", "Max straight-line miles from --work", parseOptionalNumber).option("--min-price <usd>", "Minimum effective price (USD)", parseOptionalInt).option("--max-price <usd>", "Maximum effective price (USD)", parseOptionalInt).option("--min-sqft <sqft>", "Minimum living area (sqft)", parseOptionalInt).option("--max-sqft <sqft>", "Maximum living area (sqft)", parseOptionalInt).option("--include-off-market", "Include off-market and sold homes", true).option("--no-include-off-market", "Only include homes currently for sale").option("--limit <n>", "Maximum number of homes to return", parseOptionalInt, 20).option("--json", "Output JSON", false).action(async (opts) => {
     const useJson = opts.json || !isTTY;
     try {
-      if (!opts.location && !opts.work) {
-        throw new AppError("INVALID_ARGS", "Provide at least --location or --work.", 2);
-      }
-      if (opts.maxDistance !== undefined && !opts.work) {
-        throw new AppError("INVALID_ARGS", "--max-distance requires --work.", 2);
-      }
-      const workLocation = opts.work ? await geocode(opts.work) : null;
-      const searchLocation = opts.location ?? opts.work;
-      const fetchLimit = Math.max(opts.limit * 5, 100);
-      const rawHomes = await provider.scout({
-        location: searchLocation,
+      const result = await executeScout({
+        location: opts.location,
+        work: opts.work,
+        maxDistanceMiles: opts.maxDistance,
+        minPrice: opts.minPrice,
+        maxPrice: opts.maxPrice,
+        minSqft: opts.minSqft,
+        maxSqft: opts.maxSqft,
         includeOffMarket: opts.includeOffMarket,
-        limit: fetchLimit
-      });
-      const criteria = {
-        ...opts.minPrice !== undefined ? { minPrice: opts.minPrice } : {},
-        ...opts.maxPrice !== undefined ? { maxPrice: opts.maxPrice } : {},
-        ...opts.minSqft !== undefined ? { minSqft: opts.minSqft } : {},
-        ...opts.maxSqft !== undefined ? { maxSqft: opts.maxSqft } : {},
-        ...opts.maxDistance !== undefined ? { maxDistanceMiles: opts.maxDistance } : {}
-      };
-      const enriched = rawHomes.map((h) => withDistance(h, workLocation));
-      const filtered = enriched.filter((h) => matchesCriteria(h, criteria));
-      const homes = sortAndLimitHomes(filtered, opts.limit);
-      stdout(formatScoutOutput({
-        query: {
-          location: searchLocation,
-          includeOffMarket: opts.includeOffMarket,
-          minPrice: opts.minPrice,
-          maxPrice: opts.maxPrice,
-          minSqft: opts.minSqft,
-          maxSqft: opts.maxSqft,
-          maxDistanceMiles: opts.maxDistance,
-          limit: opts.limit
-        },
-        workLocation,
-        count: homes.length,
-        homes
-      }, useJson));
+        limit: opts.limit
+      }, { provider: deps.provider, geocode: deps.geocode });
+      stdout(formatScoutOutput(result, useJson));
     } catch (err) {
       const code = emitError(err, useJson, stderr);
       if (deps.throwOnError) {
@@ -4841,15 +4892,7 @@ function createProgram(deps = {}) {
   program2.command("inspect").description("Fetch full description and property features for a home").argument("<id-or-url>", "Property ID, homeharvest:<id>, address, or URL").option("--work <address-or-latlng>", "Work address or lat,lng for distance").option("--json", "Output JSON", false).action(async (idOrUrl, opts) => {
     const useJson = opts.json || !isTTY;
     try {
-      const workLocation = opts.work ? await geocode(opts.work) : null;
-      const details = await provider.inspect(idOrUrl);
-      if (!details) {
-        throw new AppError("NOT_FOUND", `No property found for "${idOrUrl}"`, 1);
-      }
-      const withDist = {
-        ...details,
-        ...withDistance(details, workLocation)
-      };
+      const withDist = await executeInspect({ idOrUrl, work: opts.work }, { provider: deps.provider, geocode: deps.geocode });
       stdout(formatInspectOutput(withDist, useJson));
     } catch (err) {
       const code = emitError(err, useJson, stderr);

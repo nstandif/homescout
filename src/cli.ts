@@ -1,23 +1,12 @@
 #!/usr/bin/env bun
 import { Command, CommanderError } from "commander";
+import { executeInspect, executeScout } from "./core/scout";
 import { AppError } from "./domain/errors";
-import {
-  haversineMiles,
-  matchesCriteria,
-  sortAndLimitHomes,
-} from "./domain/scouting";
-import type {
-  HomeSummary,
-  PropertyProvider,
-  ScoutCriteria,
-  WorkLocation,
-} from "./domain/types";
+import type { PropertyProvider, WorkLocation } from "./domain/types";
 import {
   formatInspectOutput,
   formatScoutOutput,
 } from "./formatters/output";
-import { HomeHarvestProvider } from "./providers/homeharvest";
-import { parseOrGeocodeLocation } from "./providers/nominatim";
 
 export interface CliDeps {
   provider?: PropertyProvider;
@@ -44,19 +33,6 @@ function parseOptionalNumber(val: string): number {
   return n;
 }
 
-function withDistance(
-  home: HomeSummary,
-  workLocation: WorkLocation | null
-): HomeSummary {
-  if (!workLocation || home.lat === null || home.lng === null) {
-    return home;
-  }
-  const miles = Number(
-    haversineMiles({ lat: home.lat, lng: home.lng }, workLocation).toFixed(2)
-  );
-  return { ...home, distanceMiles: miles };
-}
-
 function emitError(
   err: unknown,
   useJson: boolean,
@@ -80,8 +56,6 @@ function emitError(
 }
 
 export function createProgram(deps: CliDeps = {}): Command {
-  const provider = deps.provider ?? new HomeHarvestProvider();
-  const geocode = deps.geocode ?? ((q: string) => parseOrGeocodeLocation(q));
   const stdout = deps.stdout ?? ((s: string) => process.stdout.write(s + "\n"));
   const stderr = deps.stderr ?? ((s: string) => process.stderr.write(s));
   const isTTY = deps.isTTY ?? Boolean(process.stdout.isTTY);
@@ -90,7 +64,7 @@ export function createProgram(deps: CliDeps = {}): Command {
   program
     .name("home-scout")
     .description("Scout US homes (including off-market) for ChatGPT")
-    .version("0.2.1");
+    .version("0.3.0");
 
   program
     .command("scout")
@@ -120,64 +94,21 @@ export function createProgram(deps: CliDeps = {}): Command {
     }) => {
       const useJson = opts.json || !isTTY;
       try {
-        if (!opts.location && !opts.work) {
-          throw new AppError(
-            "INVALID_ARGS",
-            "Provide at least --location or --work.",
-            2
-          );
-        }
-        if (opts.maxDistance !== undefined && !opts.work) {
-          throw new AppError(
-            "INVALID_ARGS",
-            "--max-distance requires --work.",
-            2
-          );
-        }
-
-        const workLocation = opts.work ? await geocode(opts.work) : null;
-        const searchLocation = opts.location ?? opts.work!;
-        const fetchLimit = Math.max(opts.limit * 5, 100);
-        const rawHomes = await provider.scout({
-          location: searchLocation,
-          includeOffMarket: opts.includeOffMarket,
-          limit: fetchLimit,
-        });
-
-        const criteria: ScoutCriteria = {
-          ...(opts.minPrice !== undefined ? { minPrice: opts.minPrice } : {}),
-          ...(opts.maxPrice !== undefined ? { maxPrice: opts.maxPrice } : {}),
-          ...(opts.minSqft !== undefined ? { minSqft: opts.minSqft } : {}),
-          ...(opts.maxSqft !== undefined ? { maxSqft: opts.maxSqft } : {}),
-          ...(opts.maxDistance !== undefined
-            ? { maxDistanceMiles: opts.maxDistance }
-            : {}),
-        };
-
-        const enriched = rawHomes.map((h) => withDistance(h, workLocation));
-        const filtered = enriched.filter((h) => matchesCriteria(h, criteria));
-        const homes = sortAndLimitHomes(filtered, opts.limit);
-
-        stdout(
-          formatScoutOutput(
-            {
-              query: {
-                location: searchLocation,
-                includeOffMarket: opts.includeOffMarket,
-                minPrice: opts.minPrice,
-                maxPrice: opts.maxPrice,
-                minSqft: opts.minSqft,
-                maxSqft: opts.maxSqft,
-                maxDistanceMiles: opts.maxDistance,
-                limit: opts.limit,
-              },
-              workLocation,
-              count: homes.length,
-              homes,
-            },
-            useJson
-          )
+        const result = await executeScout(
+          {
+            location: opts.location,
+            work: opts.work,
+            maxDistanceMiles: opts.maxDistance,
+            minPrice: opts.minPrice,
+            maxPrice: opts.maxPrice,
+            minSqft: opts.minSqft,
+            maxSqft: opts.maxSqft,
+            includeOffMarket: opts.includeOffMarket,
+            limit: opts.limit,
+          },
+          { provider: deps.provider, geocode: deps.geocode }
         );
+        stdout(formatScoutOutput(result, useJson));
       } catch (err) {
         const code = emitError(err, useJson, stderr);
         if (deps.throwOnError) {
@@ -196,15 +127,10 @@ export function createProgram(deps: CliDeps = {}): Command {
     .action(async (idOrUrl: string, opts: { work?: string; json: boolean }) => {
       const useJson = opts.json || !isTTY;
       try {
-        const workLocation = opts.work ? await geocode(opts.work) : null;
-        const details = await provider.inspect(idOrUrl);
-        if (!details) {
-          throw new AppError("NOT_FOUND", `No property found for "${idOrUrl}"`, 1);
-        }
-        const withDist = {
-          ...details,
-          ...withDistance(details, workLocation),
-        };
+        const withDist = await executeInspect(
+          { idOrUrl, work: opts.work },
+          { provider: deps.provider, geocode: deps.geocode }
+        );
         stdout(formatInspectOutput(withDist, useJson));
       } catch (err) {
         const code = emitError(err, useJson, stderr);

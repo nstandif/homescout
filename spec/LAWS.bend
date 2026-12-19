@@ -2,6 +2,7 @@ import Base
 import ./laws/scouting.bend as S
 import ./laws/bundler.bend as B
 import ./laws/realtor.bend as R
+import ./laws/mcp.bend as M
 
 # docs/superpowers/specs/2026-12-15-home-scouting-cli-design.md, "Effective Pricing"
 law for_sale_uses_list_price:
@@ -441,3 +442,95 @@ law continue_paging_when_more_needed:
   for ps: Nat
   for lpl: Nat
   {R.should_fetch_next_page(fetched, Nat.add(1n+fetched, total_slack), Nat.add(1n+fetched, limit_slack), 1n+ps, 1n+lpl) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Scout Argument Validation"
+law scout_missing_location_and_work_rejected:
+  for has_max_distance: Bool
+  {M.validate_scout_args(False{}, False{}, has_max_distance) == M.InvalidArgs{} : M.ValidationResult}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Scout Argument Validation"
+law scout_max_distance_without_work_rejected:
+  for has_location: Bool
+  {M.validate_scout_args(has_location, False{}, True{}) == M.InvalidArgs{} : M.ValidationResult}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Scout Argument Validation"
+law scout_with_work_passes:
+  for has_location: Bool
+  for has_max_distance: Bool
+  {M.validate_scout_args(has_location, True{}, has_max_distance) == M.Valid{} : M.ValidationResult}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Scout Argument Validation"
+law scout_with_location_no_distance_passes:
+  for has_work: Bool
+  {M.validate_scout_args(True{}, has_work, False{}) == M.Valid{} : M.ValidationResult}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Inspect Argument Validation"
+law inspect_missing_target_rejected:
+  {M.validate_inspect_args(False{}) == M.InvalidArgs{} : M.ValidationResult}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Inspect Argument Validation"
+law inspect_with_target_passes:
+  {M.validate_inspect_args(True{}) == M.Valid{} : M.ValidationResult}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Fetch Limit Computation"
+law fetch_limit_at_least_floor:
+  for limit: Nat
+  {Nat.is_le(100n, M.compute_fetch_limit(limit)) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Fetch Limit Computation"
+law fetch_limit_at_least_scaled_limit:
+  for limit: Nat
+  {Nat.is_le(Nat.mul(limit, 5n), M.compute_fetch_limit(limit)) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Fetch Limit Computation"
+law fetch_limit_is_floor_when_scaled_small:
+  for +limit: Nat
+  for e: {Nat.is_le(Nat.mul(limit, 5n), 100n) == True{} : Bool}
+  {M.compute_fetch_limit(limit) == 100n : Nat}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Laws"
+law some_limit_uses_floor:
+  exs limit: Nat
+  {Nat.is_le(Nat.mul(limit, 5n), 100n) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Fetch Limit Computation"
+law fetch_limit_is_scaled_when_above_floor:
+  for +limit: Nat
+  for e: {Nat.is_le(100n, Nat.mul(limit, 5n)) == True{} : Bool}
+  {M.compute_fetch_limit(limit) == Nat.mul(limit, 5n) : Nat}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Laws"
+law some_limit_above_floor:
+  exs limit: Nat
+  {Nat.is_le(100n, Nat.mul(limit, 5n)) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Tool Error Mapping"
+law tool_success_is_not_error:
+  {M.map_tool_outcome(M.Ok{}) == M.Reply{False{}, M.NoError{}} : M.ToolReply}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Tool Error Mapping"
+law tool_failure_sets_is_error:
+  for +outcome: M.ToolOutcome
+  for e: {M.outcome_is_failure(outcome) == True{} : Bool}
+  {M.reply_is_error(M.map_tool_outcome(outcome)) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Laws"
+law some_tool_failure:
+  exs outcome: M.ToolOutcome
+  {M.outcome_is_failure(outcome) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Tool Error Mapping"
+law tool_invalid_args_code_preserved:
+  {M.reply_code(M.map_tool_outcome(M.ErrInvalidArgs{})) == M.CodeInvalidArgs{} : M.ErrorCode}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Tool Error Mapping"
+law tool_not_found_code_preserved:
+  {M.reply_code(M.map_tool_outcome(M.ErrNotFound{})) == M.CodeNotFound{} : M.ErrorCode}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Tool Error Mapping"
+law tool_provider_error_code_preserved:
+  {M.reply_code(M.map_tool_outcome(M.ErrProvider{})) == M.CodeProviderError{} : M.ErrorCode}
+
+# docs/superpowers/specs/2026-12-19-home-scout-mcp-wrapper-design.md, "Tool Error Mapping"
+law tool_unknown_error_code_preserved:
+  {M.reply_code(M.map_tool_outcome(M.ErrUnknown{})) == M.CodeUnknownError{} : M.ErrorCode}

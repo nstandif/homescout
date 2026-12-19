@@ -2,6 +2,7 @@ import Base
 import ./laws/scouting.bend as S
 import ./laws/bundler.bend as B
 import ./laws/realtor.bend as R
+import ./laws/mcp.bend as M
 import ./LAWS.bend as Laws
 
 def refute_empty(A: Type, x: Empty) -> A:
@@ -594,4 +595,142 @@ def Laws.continue_paging_when_more_needed(fetched, total_slack, limit_slack, ps,
   eq_total = lt_self_add_succ_true(fetched, total_slack)
   %sym_bool(Nat.is_lt(fetched, Nat.add(1n+fetched, limit_slack)), True{}, eq_limit) : {(_ && Nat.is_lt(fetched, Nat.add(1n+fetched, total_slack)) && True{} && True{}) == True{} : Bool}
   %sym_bool(Nat.is_lt(fetched, Nat.add(1n+fetched, total_slack)), True{}, eq_total) : {(True{} && _ && True{} && True{}) == True{} : Bool}
+  {==}
+
+def Laws.scout_missing_location_and_work_rejected(has_max_distance):
+  match has_max_distance:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
+
+def Laws.scout_max_distance_without_work_rejected(has_location):
+  match has_location:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
+
+def Laws.scout_with_work_passes(has_location, has_max_distance):
+  match has_location has_max_distance:
+    case False{} False{}:
+      {==}
+    case False{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case True{} True{}:
+      {==}
+
+def Laws.scout_with_location_no_distance_passes(has_work):
+  match has_work:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
+
+def Laws.inspect_missing_target_rejected():
+  {==}
+
+def Laws.inspect_with_target_passes():
+  {==}
+
+def is_le_refl(+n: Nat) -> {Nat.is_le(n, n) == True{} : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+p:
+      is_le_refl(p)
+
+def is_le_max_right(+a: Nat, +b: Nat) -> {Nat.is_le(b, Nat.max(a, b)) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      is_le_refl(bp)
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      is_le_max_right(ap, bp)
+
+def is_le_max_left(+a: Nat, +b: Nat) -> {Nat.is_le(a, Nat.max(a, b)) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      is_le_refl(ap)
+    case 1n+ap 1n+bp:
+      is_le_max_left(ap, bp)
+
+def max_eq_right(+a: Nat, +b: Nat, e: {Nat.is_le(a, b) == True{} : Bool}) -> {Nat.max(a, b) == b : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      refute_empty({1n+ap == 0n : Nat}, absurd_false_eq_true(e))
+    case 1n+ap 1n+bp:
+      congr_succ(Nat.max(ap, bp), bp, max_eq_right(ap, bp, e))
+
+def max_eq_left(+a: Nat, +b: Nat, e: {Nat.is_le(b, a) == True{} : Bool}) -> {Nat.max(a, b) == a : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      refute_empty({1n+bp == 0n : Nat}, absurd_false_eq_true(e))
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      congr_succ(Nat.max(ap, bp), ap, max_eq_left(ap, bp, e))
+
+def Laws.fetch_limit_at_least_floor(limit):
+  is_le_max_right(Nat.mul(limit, 5n), 100n)
+
+def Laws.fetch_limit_at_least_scaled_limit(limit):
+  is_le_max_left(Nat.mul(limit, 5n), 100n)
+
+def Laws.fetch_limit_is_floor_when_scaled_small(limit, e):
+  max_eq_right(Nat.mul(limit, 5n), 100n, e)
+
+def Laws.some_limit_uses_floor():
+  (10n, {==})
+
+def Laws.fetch_limit_is_scaled_when_above_floor(limit, e):
+  max_eq_left(Nat.mul(limit, 5n), 100n, e)
+
+def Laws.some_limit_above_floor():
+  (30n, {==})
+
+def Laws.tool_success_is_not_error():
+  {==}
+
+def Laws.tool_failure_sets_is_error(outcome, e):
+  match outcome:
+    case M.Ok{}:
+      refute_empty({False{} == True{} : Bool}, absurd_false_eq_true(e))
+    case M.ErrInvalidArgs{}:
+      {==}
+    case M.ErrNotFound{}:
+      {==}
+    case M.ErrProvider{}:
+      {==}
+    case M.ErrUnknown{}:
+      {==}
+
+def Laws.some_tool_failure():
+  (M.ErrNotFound{}, {==})
+
+def Laws.tool_invalid_args_code_preserved():
+  {==}
+
+def Laws.tool_not_found_code_preserved():
+  {==}
+
+def Laws.tool_provider_error_code_preserved():
+  {==}
+
+def Laws.tool_unknown_error_code_preserved():
   {==}
