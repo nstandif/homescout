@@ -1,0 +1,20 @@
+.gitignore
+  h_f9d0f65b9b38ac 2-5
+README.md
+  h_f9d0f65b9b38ac 1-60
+skills/scouting-homes/SKILL.md
+  h_f9d0f65b9b38ac 8
+skills/scouting-homes/references/home-scout-cli.md
+  h_f9d0f65b9b38ac 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2b91a6435c1fb4dc6ee80cce5ce6ee9170bb69d0",
+  "prompts": {},
+  "humans": {
+    "h_f9d0f65b9b38ac": {
+      "author": "Nathan Standiford <nbstandiford@gmail.com>"
+    }
+  }
+}
