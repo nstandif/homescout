@@ -1,0 +1,14 @@
+skills/home-scout-cli/SKILL.md
+  h_f9d0f65b9b38ac 10,29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7674552af5297e6b78a6ec3a9557cfc150d7ad84",
+  "prompts": {},
+  "humans": {
+    "h_f9d0f65b9b38ac": {
+      "author": "Nathan Standiford <nbstandiford@gmail.com>"
+    }
+  }
+}
