@@ -30,4 +30,9 @@ run = [
 [tasks.bundle]
 dir = "{{cwd}}"
 depends = ["install"]
-run = "bun run bundle"
+run = [
+  "bun run bundle",
+  "rm -rf plugins/home-scout/skills/scouting-homes",
+  "mkdir -p plugins/home-scout/skills",
+  "cp -R dist/skills/scouting-homes plugins/home-scout/skills/scouting-homes",
+]

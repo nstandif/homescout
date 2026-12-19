@@ -1,6 +1,3 @@
 node_modules/
-dist/*
-!dist/skills/
-dist/skills/*
-!dist/skills/scouting-homes.zip
+dist/
 .venv/
