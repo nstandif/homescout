@@ -1,0 +1,18 @@
+.gitignore
+  h_f9d0f65b9b38ac 2
+README.md
+  h_f9d0f65b9b38ac 3,5,7,9-11,13,15-22,27-28,33,37,40-42
+mise.toml
+  h_f9d0f65b9b38ac 33-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2a858612e534c1f21461d8760a0d19b8ce7b9ede",
+  "prompts": {},
+  "humans": {
+    "h_f9d0f65b9b38ac": {
+      "author": "Nathan Standiford <nbstandiford@gmail.com>"
+    }
+  }
+}
