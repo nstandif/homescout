@@ -5,11 +5,11 @@ Take-home build for HiringCafe. Decisions favor a clean, verifiable vertical sli
 ## 1. Architecture & tradeoffs
 
 ### ChatGPT integration
-Portable Agent Skills + CLI bundle, no remote MCP server.
+Portable Agent Skills + CLI bundle + local stdio MCP server (`plugins/home-scout/mcp.json`, `plugins/home-scout/server/home-scout-mcp.mjs`) using `@modelcontextprotocol/sdk` and shared `scout`/`inspect` core (`src/core/scout.ts`); no remote hosted MCP server.
 
-* **+** No server to build or host for a take-home.
+* **+** No remote server to host for a take-home; works in ChatGPT Desktop via the marketplace manifest (`https://github.com/nstandif/homescout`).
 * **~** Connected apps like Zillow/Redfin already cover map/photo browsing; JSON + Markdown snapshots (`primaryPhoto`) handle scouting.
-* **-** No custom interactive UI widgets inside ChatGPT (would require building and hosting a remote MCP server—overkill for an agent workflow).
+* **-** Local stdio MCP works on Desktop/Codex only (no remote MCP server or custom interactive UI widgets on web/mobile).
 
 ### Data source
 Direct TypeScript port of `HomeHarvest`'s Realtor.com GraphQL queries behind `PropertyProvider` (`src/providers/homeharvest.ts`, `src/providers/realtor-client.ts`, `src/providers/realtor-queries.ts`) using `ky` + `fetch`.
@@ -62,7 +62,7 @@ Hand-rolled `key: value` parser (`src/bundler/validation.ts`).
 
 ## 2. Verification scope
 
-Core pure rules (effective pricing, criteria filtering, result capping, Realtor status/target/pagination logic, and bundler validation invariants) are modeled in Bend (`spec/LAWS.bend`, `spec/laws/*.bend`, `spec/PROOF.bend`) and cross-checked against TypeScript via `fast-check` differential tests against compiled Bend harnesses.
+Core pure rules (effective pricing, criteria filtering, result capping, Realtor status/target/pagination logic, bundler validation invariants, and MCP argument/fetch-limit/error mapping) are modeled in Bend (`spec/LAWS.bend`, `spec/laws/*.bend`, `spec/PROOF.bend`) and cross-checked against TypeScript via `fast-check` differential tests against compiled Bend harnesses.
 
 Outside the formal model: floating-point geometry (`haversineMiles`), string parsing (`parseFrontmatter`), ZIP binary encoding, CLI parsing, and all network I/O.
 
@@ -76,11 +76,9 @@ School-district filtering is deferred from the CLI.
 **Next steps:** Add a school-data provider behind `PropertyProvider` (or enrichment step) so district checks do not rely on `skills/scouting-homes/SKILL.md` falling back to web search or connected apps.
 
 ### ChatGPT runtime wiring
-The bundler produces validated zips, but deployment inside ChatGPT is unverified.
+Verified working in ChatGPT Desktop on `v0.3.0` via the plugin marketplace (`https://github.com/nstandif/homescout`) with the local stdio MCP server (`plugins/home-scout/server/home-scout-mcp.mjs`).
 
-**Gap:** The bundled skills have not been uploaded or tested in an actual ChatGPT container.
-
-**Next steps:** Confirm whether the ChatGPT runtime can reach Realtor.com and Nominatim over outbound network when running `scripts/home-scout.mjs`, then document the exact setup flow.
+**Remaining gap:** Web/mobile ChatGPT environments cannot run the local stdio MCP process; testing the skills-only CLI zip upload inside a remote ChatGPT container is still unverified.
 
 ### Commute times
 Distance filtering currently measures straight-line miles only.

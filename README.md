@@ -10,10 +10,12 @@ This repo includes a plugin marketplace manifest at [`.agents/plugins/marketplac
 2. Enter `https://github.com/nstandif/homescout` (leave the path blank).
 3. Install **Home Scout**.
 
+Verified working in ChatGPT Desktop (`v0.3.0`) via the bundled local stdio MCP server (`plugins/home-scout/mcp.json` → `plugins/home-scout/server/home-scout-mcp.mjs`).
+
 ### Runtime prerequisites
 
-Wherever the plugin executes its scripts, ensure:
-- **Node.js 22+** (to run the self-contained `scripts/home-scout.mjs` bundle; required by `ky@2.3.0` for `AbortSignal.any`)
+Wherever the plugin executes its scripts or MCP server, ensure:
+- **Node.js 22+** (to run the self-contained `scripts/home-scout.mjs` CLI bundle and `server/home-scout-mcp.mjs` stdio MCP server; required by `ky@2.3.0` for `AbortSignal.any`)
 - **Outbound network access** for Nominatim geocoding and Realtor.com GraphQL queries.
 
 ### Smoke check
