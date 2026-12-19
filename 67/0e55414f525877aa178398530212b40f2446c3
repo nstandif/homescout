@@ -1,0 +1,16 @@
+plugins/home-scout/assets/logo.svg
+  h_f9d0f65b9b38ac 1-56
+plugins/home-scout/plugin.json
+  h_f9d0f65b9b38ac 18-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "670e55414f525877aa178398530212b40f2446c3",
+  "prompts": {},
+  "humans": {
+    "h_f9d0f65b9b38ac": {
+      "author": "Nathan Standiford <nbstandiford@gmail.com>"
+    }
+  }
+}
