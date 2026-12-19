@@ -21,7 +21,7 @@ Run `node scripts/home-scout.mjs <cmd>` (in a bundled skill dir), `home-scout <c
 |---|---|---|
 | `INVALID_ARGS` | 2 | Fix flags (`--max-distance` needs `--work`; pass `--location` or `--work`). |
 | `GEOCODE_FAILED` | 1 | Retry `--work` with a street address or literal `"lat,lng"`. |
-| `PROVIDER_UNAVAILABLE` | 1 | Stop—never fabricate listings. Report `pip install -r scripts/requirements.txt` or `pip install homeharvest` (`.venv/bin/python3` / `HOME_SCOUT_PYTHON`). |
+| `PROVIDER_UNAVAILABLE` | 1 | Stop—never fabricate listings. Report that the property provider is unavailable and include `message`. |
 | `UPSTREAM_ERROR` | 1 | Retry once with a narrower `--location` or lower `--limit` if transient, then report `message`. |
 | `NOT_FOUND` | 1 | Retry `inspect` with `address`, then `url` (keep `--work`). |
 

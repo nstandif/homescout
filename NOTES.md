@@ -12,18 +12,18 @@ Portable Agent Skills + CLI bundle, no remote MCP server.
 * **-** No custom interactive UI widgets inside ChatGPT (would require building and hosting a remote MCP server—overkill for an agent workflow).
 
 ### Data source
-`HomeHarvest` (Realtor.com scraping) behind `PropertyProvider` (`src/providers/homeharvest.py`).
+Direct TypeScript port of `HomeHarvest`'s Realtor.com GraphQL queries behind `PropertyProvider` (`src/providers/homeharvest.ts`, `src/providers/realtor-client.ts`, `src/providers/realtor-queries.ts`) using `ky` + `fetch`.
 
-* **+** Free, no API keys; covers off-market homes, AVMs, sqft, coordinates, descriptions, photos, and tags.
+* **+** Free, no API keys; covers off-market homes, AVMs, sqft, coordinates, descriptions, photos, and tags with zero Python dependency.
 * **~** Isolated behind `PropertyProvider` so it can be swapped later.
-* **-** Fragile (rate limits, upstream schema drift, ToS) and requires Python + `homeharvest` at runtime.
+* **-** Fragile (rate limits, upstream schema drift, ToS).
 
-### Runtime split
-TS/Bun authoring, Node ESM bundle (`scripts/home-scout.mjs`), Python subprocess.
+### Single-bundle runtime
+TS/Bun authoring compiled into a single zero-Python Node ESM bundle (`scripts/home-scout.mjs`).
 
-* **+** Zero-dependency JS bundle via `node:child_process` and `fileURLToPath` (no Bun-only APIs).
-* **~** Supports `.venv/bin/python3` and `HOME_SCOUT_PYTHON` overrides.
-* **-** Not fully self-contained; still needs Python and `pip install -r scripts/requirements.txt`.
+* **+** Fully self-contained Node ESM bundle (`ky`, `commander`, and standard `fetch`) with no Python runtime or `pip` dependencies.
+* **~** Authored and tested in Bun/TypeScript, bundled cleanly for Node.js execution inside portable Agent Skills.
+* **-** Bundles npm dependencies (`ky`, `commander`) into `scripts/home-scout.mjs` rather than running with zero third-party packages.
 
 ### Effective price
 `listPrice` when `for_sale` and `> 0`, else positive `avm`, else `null` (`src/domain/scouting.ts`).
@@ -62,9 +62,9 @@ Hand-rolled `key: value` parser (`src/bundler/validation.ts`).
 
 ## 2. Verification scope
 
-Core pure rules (effective pricing, criteria filtering, result capping, and bundler validation invariants) are modeled in Bend (`spec/LAWS.bend`, `spec/laws/*.bend`, `spec/PROOF.bend`) and cross-checked against TypeScript via `fast-check` differential tests against compiled Bend harnesses.
+Core pure rules (effective pricing, criteria filtering, result capping, Realtor status/target/pagination logic, and bundler validation invariants) are modeled in Bend (`spec/LAWS.bend`, `spec/laws/*.bend`, `spec/PROOF.bend`) and cross-checked against TypeScript via `fast-check` differential tests against compiled Bend harnesses.
 
-Outside the formal model: floating-point geometry (`haversineMiles`), string parsing (`parseFrontmatter`), ZIP binary encoding, CLI parsing, and all network/subprocess I/O.
+Outside the formal model: floating-point geometry (`haversineMiles`), string parsing (`parseFrontmatter`), ZIP binary encoding, CLI parsing, and all network I/O.
 
 ## 3. Not addressed yet
 
@@ -80,7 +80,7 @@ The bundler produces validated zips, but deployment inside ChatGPT is unverified
 
 **Gap:** The bundled skills have not been uploaded or tested in an actual ChatGPT container.
 
-**Next steps:** Confirm whether the ChatGPT runtime can install `homeharvest` and reach Realtor.com and Nominatim over outbound network, then document the exact setup flow.
+**Next steps:** Confirm whether the ChatGPT runtime can reach Realtor.com and Nominatim over outbound network when running `scripts/home-scout.mjs`, then document the exact setup flow.
 
 ### Commute times
 Distance filtering currently measures straight-line miles only.
@@ -96,23 +96,13 @@ Distance filtering currently measures straight-line miles only.
 
 **Next steps:** Add pagination or automatic window expansion and warn callers when results are truncated.
 
-### `inspect` resolution
-Single-property lookups reuse `scrape_property(location=..., limit=1)`.
+### Nominatim hardening
+Realtor.com requests now use `ky` timeouts and retries (`src/providers/realtor-client.ts`), but live calls to Nominatim still use plain `fetch` (`src/providers/nominatim.ts`).
 
-**Gap:** `property_id` lookups can return `NOT_FOUND` instead of resolving directly.
-
-**Next steps:**
-* Try direct ID lookup where supported by `HomeHarvest`.
-* Fall back automatically to `address` or `url` before returning `NOT_FOUND`.
-
-### Network & subprocess hardening
-Live calls to Nominatim and Python assume the happy path.
-
-**Gap:** Neither `src/providers/nominatim.ts` nor `defaultRunHelper` in `src/providers/homeharvest.ts` enforces timeouts, retries, or rate limiting.
+**Gap:** `src/providers/nominatim.ts` does not enforce request timeouts, retries, or Nominatim's 1 req/s rate limit.
 
 **Next steps:**
 * Add request timeouts, retry/backoff, and a 1 req/s limiter for Nominatim (plus disambiguation beyond the first hit).
-* Add a subprocess timeout and validate JSON output cleanly in `defaultRunHelper` when exit code is `0`.
 
 ### Feature extraction & TTY parity
 Structured details are minimal and inconsistent between JSON and TTY output.
@@ -133,12 +123,10 @@ Everything depends on a single live scraping provider.
 * Add a fallback `PropertyProvider` and a manual smoke-check script against live Realtor.com and Nominatim.
 
 ### Bundler edge cases
-Packaging works for the happy path on Unix but leaves several sharp edges.
+Packaging works for the happy path but leaves a few sharp edges.
 
-**Gap:** Dependencies are unpinned, dotfiles fail the entire bundle, skills are zipped separately with no dependency check, and venv discovery assumes Unix paths.
+**Gap:** Dotfiles fail the entire bundle, and skills are zipped separately with no cross-skill dependency check.
 
 **Next steps:**
-* Pin `homeharvest` in `scripts/requirements.txt`.
 * Support an ignore list (or `.skillignore`) so files like `.DS_Store` do not trigger `HIDDEN_PATH`.
 * Check cross-skill references (e.g., `scouting-homes` requiring `home-scout-cli`) or offer a combined bundle mode.
-* Support Windows venv layout (`.venv\Scripts\python.exe`) alongside `.venv/bin/python3`.

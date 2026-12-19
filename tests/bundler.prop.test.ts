@@ -101,16 +101,9 @@ describe("differential property tests vs compiled bundler Bend model", () => {
 
   it("hasRequiredAssets matches Bend has_required_assets", () => {
     fc.assert(
-      fc.property(
-        fc.boolean(),
-        fc.boolean(),
-        fc.boolean(),
-        (hasCli, hasHelper, hasRequirements) => {
-          expect(hasRequiredAssets(hasCli, hasHelper, hasRequirements)).toBe(
-            Boolean(model.has_required_assets(hasCli, hasHelper, hasRequirements))
-          );
-        }
-      )
+      fc.property(fc.boolean(), (hasCli) => {
+        expect(hasRequiredAssets(hasCli)).toBe(Boolean(model.has_required_assets(hasCli)));
+      })
     );
   });
 
@@ -124,8 +117,6 @@ describe("differential property tests vs compiled bundler Bend model", () => {
         fc.nat({ max: 20 }),
         fc.nat({ max: 20 }),
         fc.nat({ max: 3 }),
-        fc.boolean(),
-        fc.boolean(),
         fc.boolean(),
         fc.boolean(),
         fc.boolean(),
@@ -147,9 +138,7 @@ describe("differential property tests vs compiled bundler Bend model", () => {
           hasTraversal,
           hasHidden,
           hasDuplicate,
-          hasCli,
-          hasHelper,
-          hasRequirements
+          hasCli
         ) => {
           const tsVal = isValidBundle({
             fileCount,
@@ -166,8 +155,6 @@ describe("differential property tests vs compiled bundler Bend model", () => {
             hasHidden,
             hasDuplicate,
             hasCli,
-            hasHelper,
-            hasRequirements,
           });
           const bendVal = Boolean(
             model.is_valid_bundle(
@@ -184,9 +171,7 @@ describe("differential property tests vs compiled bundler Bend model", () => {
               hasTraversal,
               hasHidden,
               hasDuplicate,
-              hasCli,
-              hasHelper,
-              hasRequirements
+              hasCli
             )
           );
           expect(tsVal).toBe(bendVal);

@@ -13,13 +13,8 @@ This repo includes a plugin marketplace manifest at [`.agents/plugins/marketplac
 ### Runtime prerequisites
 
 Wherever the plugin executes its scripts, ensure:
-- **Node.js** (to run `scripts/home-scout.mjs`)
-- **Python 3** with `homeharvest` installed:
-  ```bash
-  pip install -r plugins/home-scout/skills/scouting-homes/scripts/requirements.txt
-  ```
-  (You can point to a virtualenv interpreter via `HOME_SCOUT_PYTHON`.)
-- **Outbound network access** for Nominatim geocoding and HomeHarvest.
+- **Node.js 22+** (to run the self-contained `scripts/home-scout.mjs` bundle; required by `ky@2.3.0` for `AbortSignal.any`)
+- **Outbound network access** for Nominatim geocoding and Realtor.com GraphQL queries.
 
 ### Smoke check
 
@@ -52,4 +47,4 @@ mise run verify         # full test, typecheck, and Bend proof gate
 
 - **School districts:** `home-scout` does not filter by school district yet; the skill verifies districts via web search or partner apps when available and labels unverified results clearly.
 - **Distance:** `distanceMiles` and `--max-distance` use straight-line (haversine) miles, not driving distance or commute time.
-- **Data source:** Property data is fetched via `homeharvest` (upstream scraping), so rate limits, anti-bot responses, or schema changes can occur.
+- **Data source:** Property data is queried from Realtor.com's GraphQL API, so rate limits, anti-bot responses, or schema changes can occur.

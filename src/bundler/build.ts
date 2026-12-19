@@ -44,8 +44,6 @@ export interface BundleOptions {
   outDir?: string;
   validateOnly?: boolean;
   entryPath?: string;
-  helperPath?: string;
-  requirementsContent?: string;
   limits?: BundleLimits;
   buildCli?: (entryPath: string) => Promise<Uint8Array>;
 }
@@ -246,10 +244,6 @@ export async function bundleSkills(options: BundleOptions = {}): Promise<BundleS
   const skillsDir = resolve(options.skillsDir ?? "skills");
   const outDir = resolve(options.outDir ?? "dist/skills");
   const entryPath = resolve(options.entryPath ?? "src/bundle-entry.ts");
-  const helperPath = resolve(options.helperPath ?? "src/providers/homeharvest.py");
-  const requirementsBytes = new TextEncoder().encode(
-    options.requirementsContent ?? "homeharvest\n"
-  );
   const limits = options.limits ?? DEFAULT_BUNDLE_LIMITS;
   const validateOnly = options.validateOnly ?? false;
   const buildFn = options.buildCli ?? buildCliBundle;
@@ -257,13 +251,9 @@ export async function bundleSkills(options: BundleOptions = {}): Promise<BundleS
   if (!existsSync(entryPath) || !statSync(entryPath).isFile()) {
     throw new BundlerError("MISSING_SOURCE", `CLI entry not found: "${entryPath}"`, 1);
   }
-  if (!existsSync(helperPath) || !statSync(helperPath).isFile()) {
-    throw new BundlerError("MISSING_SOURCE", `Python helper not found: "${helperPath}"`, 1);
-  }
 
   const skills = discoverSkills(skillsDir, options.skill);
   const cliBytes = await buildFn(entryPath);
-  const helperBytes = new Uint8Array(readFileSync(helperPath));
 
   const staged: Array<{
     name: string;
@@ -276,8 +266,6 @@ export async function bundleSkills(options: BundleOptions = {}): Promise<BundleS
     const entries: BundleEntry[] = [
       ...collectFilesRecursive(skill.dir),
       { path: "scripts/home-scout.mjs", data: cliBytes },
-      { path: "scripts/homeharvest.py", data: helperBytes },
-      { path: "scripts/requirements.txt", data: requirementsBytes },
     ];
 
     const preCheck = validateBundleEntries(entries, limits);

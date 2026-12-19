@@ -10,9 +10,9 @@ outputs = ["node_modules/.bin"]
 
 [tasks.build-model]
 dir = "{{cwd}}"
-run = "mkdir -p dist && (cd spec && bend laws/harness.bend -o ../dist/scouting-model.mjs && bend laws/bundler-harness.bend -o ../dist/bundler-model.mjs)"
+run = "mkdir -p dist && (cd spec && bend laws/harness.bend -o ../dist/scouting-model.mjs && bend laws/bundler-harness.bend -o ../dist/bundler-model.mjs && bend laws/realtor-harness.bend -o ../dist/realtor-model.mjs)"
 sources = ["spec/laws/*.bend"]
-outputs = ["dist/scouting-model.mjs", "dist/bundler-model.mjs"]
+outputs = ["dist/scouting-model.mjs", "dist/bundler-model.mjs", "dist/realtor-model.mjs"]
 
 [tasks.test]
 dir = "{{cwd}}"

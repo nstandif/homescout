@@ -1,6 +1,7 @@
 import Base
 import ./laws/scouting.bend as S
 import ./laws/bundler.bend as B
+import ./laws/realtor.bend as R
 
 # docs/superpowers/specs/2026-12-15-home-scouting-cli-design.md, "Effective Pricing"
 law for_sale_uses_list_price:
@@ -284,14 +285,12 @@ law duplicate_path_rejected:
 law clean_paths_pass:
   {B.passes_path_safety(False{}, False{}, False{}, False{}) == True{} : Bool}
 
-# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Required Skill Assets"
-law required_assets_iff_all_present:
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Required Skill Assets"
+law required_assets_iff_cli_present:
   for has_cli: Bool
-  for has_helper: Bool
-  for has_requirements: Bool
-  {B.has_required_assets(has_cli, has_helper, has_requirements) == (has_cli && has_helper && has_requirements) : Bool}
+  {B.has_required_assets(has_cli) == has_cli : Bool}
 
-# docs/superpowers/specs/2026-12-18-chatgpt-skill-bundler-design.md, "Aggregate Bundle Validity"
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Aggregate Bundle Validity"
 law valid_bundle_iff_all_pass:
   for file_count: Nat
   for max_files: Nat
@@ -307,8 +306,6 @@ law valid_bundle_iff_all_pass:
   for has_hidden: Bool
   for has_duplicate: Bool
   for has_cli: Bool
-  for has_helper: Bool
-  for has_requirements: Bool
   {
     B.is_valid_bundle(
       file_count,
@@ -324,9 +321,7 @@ law valid_bundle_iff_all_pass:
       has_traversal,
       has_hidden,
       has_duplicate,
-      has_cli,
-      has_helper,
-      has_requirements
+      has_cli
     )
     ==
     (B.passes_file_count(file_count, max_files)
@@ -334,6 +329,115 @@ law valid_bundle_iff_all_pass:
       && B.passes_zip_size(zip_bytes, max_zip_bytes)
       && B.passes_manifest(manifest_count, has_name, has_description)
       && B.passes_path_safety(has_abs, has_traversal, has_hidden, has_duplicate)
-      && B.has_required_assets(has_cli, has_helper, has_requirements))
+      && B.has_required_assets(has_cli))
     : Bool
   }
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Listing Status Normalization"
+law pending_flag_overrides_status:
+  for raw: R.ListingStatus
+  for is_contingent: Bool
+  {R.resolve_listing_status(raw, True{}, is_contingent) == R.Pending{} : R.ListingStatus}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Listing Status Normalization"
+law contingent_flag_overrides_status:
+  for raw: R.ListingStatus
+  for is_pending: Bool
+  {R.resolve_listing_status(raw, is_pending, True{}) == R.Pending{} : R.ListingStatus}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Listing Status Normalization"
+law unflagged_preserves_status:
+  for +raw: R.ListingStatus
+  {R.resolve_listing_status(raw, False{}, False{}) == raw : R.ListingStatus}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Inspect Target Dispatch"
+law direct_id_dispatches_to_home_details:
+  for is_realtor_m_url: Bool
+  {R.dispatch_inspect_target(True{}, is_realtor_m_url) == R.DirectId{} : R.InspectDispatch}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Inspect Target Dispatch"
+law realtor_url_dispatches_to_home_details:
+  for is_numeric_id: Bool
+  {R.dispatch_inspect_target(is_numeric_id, True{}) == R.DirectId{} : R.InspectDispatch}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Inspect Target Dispatch"
+law other_input_dispatches_to_search:
+  {R.dispatch_inspect_target(False{}, False{}) == R.SearchFallback{} : R.InspectDispatch}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Pagination Capping and Continuation"
+law page_take_respects_limit:
+  for +fetched: Nat
+  for +limit: Nat
+  for page_len: Nat
+  for e: {Nat.is_le(fetched, limit) == True{} : Bool}
+  {Nat.is_le(Nat.add(fetched, R.page_take_count(fetched, limit, page_len)), limit) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Laws"
+law some_page_take_within_limit:
+  exs fetched: Nat
+  exs limit: Nat
+  {Nat.is_le(fetched, limit) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Pagination Capping and Continuation"
+law page_take_respects_page_len:
+  for fetched: Nat
+  for limit: Nat
+  for +page_len: Nat
+  {Nat.is_le(R.page_take_count(fetched, limit, page_len), page_len) == True{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Pagination Capping and Continuation"
+law page_take_exact_when_page_fits:
+  for +fetched: Nat
+  for +page_len: Nat
+  for slack: Nat
+  {R.page_take_count(fetched, Nat.add(fetched, Nat.add(page_len, slack)), page_len) == page_len : Nat}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Pagination Capping and Continuation"
+law page_take_fills_remaining_when_page_exceeds:
+  for +fetched: Nat
+  for +remaining: Nat
+  for extra: Nat
+  {R.page_take_count(fetched, Nat.add(fetched, remaining), Nat.add(remaining, extra)) == remaining : Nat}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Pagination Capping and Continuation"
+law stop_paging_at_or_past_limit:
+  for +limit: Nat
+  for extra: Nat
+  for total: Nat
+  for page_size: Nat
+  for last_page_len: Nat
+  {R.should_fetch_next_page(Nat.add(limit, extra), total, limit, page_size, last_page_len) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Pagination Capping and Continuation"
+law stop_paging_at_or_past_total:
+  for +total: Nat
+  for extra: Nat
+  for limit: Nat
+  for page_size: Nat
+  for last_page_len: Nat
+  {R.should_fetch_next_page(Nat.add(total, extra), total, limit, page_size, last_page_len) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Pagination Capping and Continuation"
+law stop_paging_on_empty_page:
+  for fetched: Nat
+  for total: Nat
+  for limit: Nat
+  for page_size: Nat
+  {R.should_fetch_next_page(fetched, total, limit, page_size, 0n) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Pagination Capping and Continuation"
+law stop_paging_on_zero_page_size:
+  for fetched: Nat
+  for total: Nat
+  for limit: Nat
+  for last_page_len: Nat
+  {R.should_fetch_next_page(fetched, total, limit, 0n, last_page_len) == False{} : Bool}
+
+# docs/superpowers/specs/2026-12-18-homeharvest-ts-port-design.md, "Pagination Capping and Continuation"
+law continue_paging_when_more_needed:
+  for +fetched: Nat
+  for total_slack: Nat
+  for limit_slack: Nat
+  for ps: Nat
+  for lpl: Nat
+  {R.should_fetch_next_page(fetched, Nat.add(1n+fetched, total_slack), Nat.add(1n+fetched, limit_slack), 1n+ps, 1n+lpl) == True{} : Bool}

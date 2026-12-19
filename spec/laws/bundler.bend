@@ -48,8 +48,8 @@ def passes_path_safety(has_abs: Bool, has_traversal: Bool, has_hidden: Bool, has
   c d = not_b(has_hidden) not_b(has_duplicate)
   a && b && c && d
 
-def has_required_assets(has_cli: Bool, has_helper: Bool, has_requirements: Bool) -> Bool:
-  has_cli && has_helper && has_requirements
+def has_required_assets(has_cli: Bool) -> Bool:
+  has_cli
 
 def is_valid_bundle(
   file_count: Nat,
@@ -65,11 +65,9 @@ def is_valid_bundle(
   has_traversal: Bool,
   has_hidden: Bool,
   has_duplicate: Bool,
-  has_cli: Bool,
-  has_helper: Bool,
-  has_requirements: Bool
+  has_cli: Bool
 ) -> Bool:
   ok_count ok_sizes = passes_file_count(file_count, max_files) all_file_sizes_within(file_sizes, max_file_bytes)
   ok_zip ok_manifest = passes_zip_size(zip_bytes, max_zip_bytes) passes_manifest(manifest_count, has_name, has_description)
-  ok_paths ok_assets = passes_path_safety(has_abs, has_traversal, has_hidden, has_duplicate) has_required_assets(has_cli, has_helper, has_requirements)
+  ok_paths ok_assets = passes_path_safety(has_abs, has_traversal, has_hidden, has_duplicate) has_required_assets(has_cli)
   ok_count && ok_sizes && ok_zip && ok_manifest && ok_paths && ok_assets

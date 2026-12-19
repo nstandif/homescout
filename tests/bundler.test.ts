@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { CommanderError } from "commander";
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -44,8 +43,9 @@ describe("bundleSkills", () => {
     for (const skill of res1) {
       expect(existsSync(join(out1, skill.name, "SKILL.md"))).toBe(true);
       expect(existsSync(join(out1, skill.name, "scripts", "home-scout.mjs"))).toBe(true);
-      expect(existsSync(join(out1, skill.name, "scripts", "homeharvest.py"))).toBe(true);
-      expect(existsSync(join(out1, skill.name, "scripts", "requirements.txt"))).toBe(true);
+      expect(existsSync(join(out1, skill.name, "scripts", "homeharvest.py"))).toBe(false);
+      expect(existsSync(join(out1, skill.name, "scripts", "requirements.txt"))).toBe(false);
+      expect(readdirSync(join(out1, skill.name, "scripts"))).toEqual(["home-scout.mjs"]);
       const z1 = readFileSync(join(out1, `${skill.name}.zip`));
       const z2 = readFileSync(join(out2, `${skill.name}.zip`));
       expect(z1.equals(z2)).toBe(true);
@@ -66,7 +66,7 @@ describe("bundleSkills", () => {
     expect(existsSync(join(outDir, "home-scout-cli.zip"))).toBe(false);
   });
 
-  it("rejects missing source files or directories passed as entry/helper with MISSING_SOURCE", async () => {
+  it("rejects missing source files or directories passed as entry with MISSING_SOURCE", async () => {
     const outDir = makeTempDir("bundle-miss-");
     const dirAsFile = makeTempDir("bundle-dir-as-file-");
     const skillsDir = resolve("tests/fixtures/skills");
@@ -80,13 +80,6 @@ describe("bundleSkills", () => {
       bundleSkills({
         skillsDir,
         entryPath: dirAsFile,
-        outDir,
-      })
-    ).rejects.toMatchObject({ code: "MISSING_SOURCE", exitCode: 1 });
-    await expect(
-      bundleSkills({
-        skillsDir,
-        helperPath: dirAsFile,
         outDir,
       })
     ).rejects.toMatchObject({ code: "MISSING_SOURCE", exitCode: 1 });
@@ -225,7 +218,7 @@ describe("bundleSkills", () => {
     const previousZip = readFileSync(zipPath);
 
     writeFileSync(join(skillDir, ".DS_Store"), "junk");
-    writeFileSync(join(skillDir, "scripts", "requirements.txt"), "collision\n");
+    writeFileSync(join(skillDir, "scripts", "home-scout.mjs"), "collision\n");
 
     let caught: unknown;
     try {
@@ -274,7 +267,7 @@ describe("bundleSkills", () => {
     expect(be.message).toContain(badEntry);
   });
 
-  it("runs emitted scripts/home-scout.mjs under node with mocked HOME_SCOUT_PYTHON", async () => {
+  it("runs emitted scripts/home-scout.mjs --help under node with zero Python files", async () => {
     const outDir = makeTempDir("bundle-node-");
     await bundleSkills({
       skillsDir: resolve("tests/fixtures/skills"),
@@ -282,46 +275,31 @@ describe("bundleSkills", () => {
       outDir,
     });
 
-    const fakePy = join(outDir, "fake-python.sh");
-    writeFileSync(
-      fakePy,
-      `#!/usr/bin/env bash
-echo '{"records":[{"property_id":"42","formatted_address":"42 Oak St, Austin, TX 78701","status":"off_market","estimated_value":600000,"sqft":2200,"text":"Sunny pool","tags":["pool"]}]}'
-`
-    );
-    chmodSync(fakePy, 0o755);
+    const scriptsDir = join(outDir, "home-scout-cli", "scripts");
+    expect(readdirSync(scriptsDir)).toEqual(["home-scout.mjs"]);
 
-    const script = join(outDir, "home-scout-cli", "scripts", "home-scout.mjs");
-    const env = { ...process.env, HOME_SCOUT_PYTHON: fakePy };
+    const script = join(scriptsDir, "home-scout.mjs");
+    const bundleSource = readFileSync(script, "utf8");
+    expect(bundleSource).not.toContain("homeharvest.py");
+    expect(bundleSource).not.toContain("HOME_SCOUT_PYTHON");
+    const srcSections = bundleSource
+      .split(/(?=^\/\/ (?:src|node_modules)\/)/m)
+      .filter((s) => s.startsWith("// src/"));
+    expect(srcSections.length).toBeGreaterThan(0);
+    for (const section of srcSections) {
+      expect(section).not.toContain("child_process");
+    }
 
-    const helpProc = Bun.spawn(["node", script, "--help"], { stdout: "pipe", stderr: "pipe", env });
-    const [helpOut, helpCode] = await Promise.all([new Response(helpProc.stdout).text(), helpProc.exited]);
+    const helpProc = Bun.spawn(["node", script, "--help"], { stdout: "pipe", stderr: "pipe" });
+    const [helpOut, helpErr, helpCode] = await Promise.all([
+      new Response(helpProc.stdout).text(),
+      new Response(helpProc.stderr).text(),
+      helpProc.exited,
+    ]);
     expect(helpCode).toBe(0);
+    expect(helpErr).toBe("");
     expect(helpOut).toContain("scout");
-
-    const scoutProc = Bun.spawn(["node", script, "scout", "--location", "Austin, TX", "--json"], {
-      stdout: "pipe",
-      stderr: "pipe",
-      env,
-    });
-    const [scoutOut, scoutCode] = await Promise.all([
-      new Response(scoutProc.stdout).text(),
-      scoutProc.exited,
-    ]);
-    expect(scoutCode).toBe(0);
-    expect((JSON.parse(scoutOut) as { count: number }).count).toBe(1);
-
-    const inspectProc = Bun.spawn(["node", script, "inspect", "homeharvest:42", "--json"], {
-      stdout: "pipe",
-      stderr: "pipe",
-      env,
-    });
-    const [inspectOut, inspectCode] = await Promise.all([
-      new Response(inspectProc.stdout).text(),
-      inspectProc.exited,
-    ]);
-    expect(inspectCode).toBe(0);
-    expect((JSON.parse(inspectOut) as { features: { hasPool: boolean } }).features.hasPool).toBe(true);
+    expect(helpOut).toContain("inspect");
   });
 });
 
