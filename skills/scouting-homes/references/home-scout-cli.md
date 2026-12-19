@@ -2,7 +2,7 @@
 
 ## Invocation
 
-Run `node scripts/home-scout.mjs <cmd>` (in a bundled skill dir), `home-scout <cmd>` (if on `PATH`), or `bun run src/cli.ts <cmd>` from repo root. Auto-JSON on non-TTY; pass `--json` interactively (TTY `inspect` omits `hasPool`/`neighborhoods`). Run `--help` or `<cmd> --help` for full flags.
+Run `node <skill-dir>/scripts/home-scout.mjs <cmd>` where `<skill-dir>` is the directory containing `SKILL.md` (i.e., `node scripts/home-scout.mjs <cmd>` from that directory). Do not assume `home-scout` is on `PATH`; only fall back to `bun run src/cli.ts <cmd>` (from the repo root) or `home-scout <cmd>` (if globally installed). Auto-JSON on non-TTY; pass `--json` interactively (TTY `inspect` omits `hasPool`/`neighborhoods`). Run `--help` or `<cmd> --help` for full flags.
 
 ## Non-Obvious Semantics
 

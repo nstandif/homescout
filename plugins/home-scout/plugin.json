@@ -1,6 +1,22 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "home-scout",
-  "version": "0.2.0",
-  "description": "Scout US homes (including off-market) by price, square footage, and straight-line distance to work."
+  "version": "0.2.1",
+  "description": "Scout US homes (including off-market) by price, square footage, and straight-line distance to work.",
+  "author": {
+    "name": "Nathan Standiford"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Home Scout",
+        "shortDescription": "Scout US homes by criteria",
+        "longDescription": "Scout US homes (including off-market properties) by price, square footage, and straight-line distance to work using a bundled Node.js CLI.",
+        "developerName": "Nathan Standiford",
+        "category": "Productivity",
+        "capabilities": [],
+        "defaultPrompt": "Scout off-market and active homes near Bellevue, WA under $1.2M with at least 1,800 sqft."
+      }
+    }
+  }
 }

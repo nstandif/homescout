@@ -90,7 +90,7 @@ export function createProgram(deps: CliDeps = {}): Command {
   program
     .name("home-scout")
     .description("Scout US homes (including off-market) for ChatGPT")
-    .version("0.2.0");
+    .version("0.2.1");
 
   program
     .command("scout")

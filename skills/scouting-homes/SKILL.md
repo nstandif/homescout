@@ -5,13 +5,13 @@ description: Use when scouting, searching, finding, or evaluating US homes (incl
 
 # Scouting Homes
 
-**CLI reference:** See [references/home-scout-cli.md](references/home-scout-cli.md) and [references/output-schemas.md](references/output-schemas.md) for invocation, semantics, error recovery, and JSON schemas.
+**CLI invocation:** Always execute the bundled script next to this `SKILL.md`: `node <skill-dir>/scripts/home-scout.mjs <cmd> --json` (or `node scripts/home-scout.mjs <cmd> --json` when `cwd` is the skill directory). Do not assume `home-scout` is installed on `PATH`—if `home-scout` is missing, locate `scripts/home-scout.mjs` alongside `SKILL.md`. See [references/home-scout-cli.md](references/home-scout-cli.md) and [references/output-schemas.md](references/output-schemas.md) for semantics, error recovery, and JSON schemas.
 
 ## Core Workflow
 
-1. **Scope & run `scout`:** Map criteria to flags; keep off-market enabled unless restricted to active listings. For interactive map/photo browsing of active listings, lean on connected Zillow/Redfin apps when available. Pick a residential city/ZIP for `--location` (not metro/state); keep `--work` for distance in commercial districts.
+1. **Scope & run `scout`:** Run `node <skill-dir>/scripts/home-scout.mjs scout ... --json`. Map criteria to flags; keep off-market enabled unless restricted to active listings. For interactive map/photo browsing of active listings, lean on connected Zillow/Redfin apps when available. Pick a residential city/ZIP for `--location` (not metro/state); keep `--work` for distance in commercial districts.
 2. **Recover empty/sparse results:** Try adjacent residential cities/ZIPs, raise `--limit` (`max(limit * 5, 100)` pre-filter window), or slightly loosen bounds. Report every adjustment.
-3. **Mandatory `inspect` gate:** Run `home-scout inspect <target> --work <work>` (omit `--work` only if unset) on top 3–5 candidates before recommending; retry with `address`/`url` on `NOT_FOUND`. Never personalize or claim features from `scout` alone.
+3. **Mandatory `inspect` gate:** Run `node <skill-dir>/scripts/home-scout.mjs inspect <target> --work <work> --json` (omit `--work` only if unset) on top 3–5 candidates before recommending; retry with `address`/`url` on `NOT_FOUND`. Never personalize or claim features from `scout` alone.
 4. **School district (conditional):** State `home-scout` cannot filter by school district yet. If requested, verify addresses/neighborhoods via web search or partner apps (label match/mismatch/unverified), or mark unverified when unavailable (never guess).
 
 ## Output Contract
