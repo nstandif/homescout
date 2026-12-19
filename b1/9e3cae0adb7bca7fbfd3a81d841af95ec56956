@@ -1,0 +1,24 @@
+package.json
+  h_f9d0f65b9b38ac 3
+plugins/home-scout/plugin.json
+  h_f9d0f65b9b38ac 4
+plugins/home-scout/skills/scouting-homes/scripts/home-scout.mjs
+  h_f9d0f65b9b38ac 4790
+src/bundler/cli.ts
+  h_f9d0f65b9b38ac 42
+src/cli.ts
+  h_f9d0f65b9b38ac 93
+tests/bundler.test.ts
+  h_f9d0f65b9b38ac 426
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b19e3cae0adb7bca7fbfd3a81d841af95ec56956",
+  "prompts": {},
+  "humans": {
+    "h_f9d0f65b9b38ac": {
+      "author": "Nathan Standiford <nbstandiford@gmail.com>"
+    }
+  }
+}
