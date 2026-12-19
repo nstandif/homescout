@@ -7,7 +7,7 @@ description: Use when invoking the home-scout CLI (scout or inspect), interpreti
 
 ## Invocation
 
-Run `home-scout <cmd>` (if on `PATH`) or `bun run src/cli.ts <cmd>` from repo root. Auto-JSON on non-TTY; pass `--json` interactively (TTY `inspect` omits `hasPool`/`neighborhoods`). Run `--help` or `<cmd> --help` for full flags.
+Run `node scripts/home-scout.mjs <cmd>` (in a bundled skill dir), `home-scout <cmd>` (if on `PATH`), or `bun run src/cli.ts <cmd>` from repo root. Auto-JSON on non-TTY; pass `--json` interactively (TTY `inspect` omits `hasPool`/`neighborhoods`). Run `--help` or `<cmd> --help` for full flags.
 
 ## Non-Obvious Semantics
 
@@ -26,7 +26,7 @@ Run `home-scout <cmd>` (if on `PATH`) or `bun run src/cli.ts <cmd>` from repo ro
 |---|---|---|
 | `INVALID_ARGS` | 2 | Fix flags (`--max-distance` needs `--work`; pass `--location` or `--work`). |
 | `GEOCODE_FAILED` | 1 | Retry `--work` with a street address or literal `"lat,lng"`. |
-| `PROVIDER_UNAVAILABLE` | 1 | Stop—never fabricate listings. Report `pip install homeharvest` (`.venv/bin/python3` / `HOME_SCOUT_PYTHON`). |
+| `PROVIDER_UNAVAILABLE` | 1 | Stop—never fabricate listings. Report `pip install -r scripts/requirements.txt` or `pip install homeharvest` (`.venv/bin/python3` / `HOME_SCOUT_PYTHON`). |
 | `UPSTREAM_ERROR` | 1 | Retry once with a narrower `--location` or lower `--limit` if transient, then report `message`. |
 | `NOT_FOUND` | 1 | Retry `inspect` with `address`, then `url` (keep `--work`). |
 
